@@ -18,6 +18,7 @@ def ruta(html):
   def route(r):
     u=r.request.url
     if 'firebase-app-compat' in u: return r.fulfill(body=MOCK,content_type='text/javascript')
+    if u.endswith('/logos.js'): return r.fulfill(body=open('/home/claude/Badminton_Olimpia/logos.js','rb').read(),content_type='text/javascript')
     if 'images.unsplash.com' in u: return r.fulfill(body=STOCKJPG,content_type='image/jpeg')
     if u.endswith('.js') or '.mp4' in u or 'gstatic' in u or 'jsdelivr' in u or 'cdnjs' in u or 'googleapis' in u: return r.fulfill(status=404,body='')
     if u.startswith('https://test.local/'): return r.fulfill(body=html,content_type='text/html')

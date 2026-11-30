@@ -25,6 +25,7 @@ def pagina(b,vw,vh,mov,sd,admin=False):
   def route(r):
     u=r.request.url
     if 'firebase-app-compat' in u: return r.fulfill(body=MOCK,content_type='text/javascript')
+    if u.endswith('/logos.js'): return r.fulfill(body=open('/home/claude/Badminton_Olimpia/logos.js','rb').read(),content_type='text/javascript')
     if u.endswith('.js') or '.mp4' in u or 'gstatic' in u or 'jsdelivr' in u or 'cdnjs' in u: return r.fulfill(status=404,body='')
     if u.startswith('https://test.local/'):
       import os

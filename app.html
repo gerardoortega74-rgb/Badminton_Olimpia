@@ -4,11 +4,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap">
 <meta charset="UTF-8">
 <!-- build-id = versión de la app que se ve en la cabecera. Cámbialo en CADA publicación: vAAAAMMDD-nombre -->
-<meta name="build-id" content="v20261130-limpieza">
+<meta name="build-id" content="v20261205-no-perder-datos">
 <script>
 // Club activo: ?club=c2 abre el segundo club con SUS datos (en este dispositivo y en la nube van aparte de Olimpia).
 (function(){try{var c=new URLSearchParams(location.search).get('club')||'';if(!/^[a-z0-9]{1,12}$/.test(c))c='';window.CLUB_CTX=c;if(!c)return;
-var NS={badmintonClubGlobal:1,badmintonJugadoresGlobal:1,badmintonJugadoresExternos:1,badmintonPagosState:1,badmintonPlanSensibles:1,badmintonPlanState:1,badmintonTorneoState:1,badmintonTorneoActivoId:1,badmintonTorneosHistorial:1};
+var NS={badmintonClubGlobal:1,badmintonJugadoresGlobal:1,badmintonJugadoresExternos:1,badmintonPagosState:1,badmintonPlanSensibles:1,badmintonPlanState:1,badmintonTorneoState:1,badmintonTorneoActivoId:1,badmintonTorneosHistorial:1,badmintonNubeBase:1,badmintonNubePendiente:1};
 var P=Storage.prototype,g=P.getItem,st=P.setItem,rm=P.removeItem,ls=null;try{ls=window.localStorage;}catch(e){}
 var k=function(o,x){return (o===ls&&NS[x])?x+'@'+c:x;};
 P.getItem=function(x){return g.call(this,k(this,x));};P.setItem=function(x,v){return st.call(this,k(this,x),v);};P.removeItem=function(x){return rm.call(this,k(this,x));};
@@ -20476,7 +20476,7 @@ function arranqueConCuentas(arranqueLegado) {
 // En el móvil de un trabajador no debe quedar ninguna copia de los datos del club (por ejemplo, de cuando se usó la app antigua).
 function limpiarDatosLocalesClub() {
   ['badmintonAccessControl', 'badmintonJugadoresExternos', 'badmintonJugadoresGlobal', 'badmintonPagosState', 'badmintonPlanSensibles', 'badmintonPlanState', 'badmintonTallerState', 'badmintonTorneoState', 'badmintonTorneosHistorial', 'badmintonTorneoActivoId']
-    .forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+    .concat(['badmintonNubeBase', 'badmintonNubePendiente']).forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
   accessControl = { usuarios: [], permisos: { usuario: {}, lectura: {} } };
   jugadoresGlobal = []; jugadoresExternos = [];
 }
@@ -20522,11 +20522,12 @@ function cargarClubPublico() {
 }
 function cargarDatosClubCompletos() {
   return prepararNube().then(() => Promise.all([cargarArchivoTorneos(), cargarLogoClubAparte()])).then(() => docNube().get()).then(doc => {
-    if (doc.exists) aplicarDatosDeNube(doc.data());
+    const remotoSinFusionar = doc.exists ? aplicarNubeAlArrancar(doc.data()) : null;
     marcarEstadoNube('☁️ Sincronizado');
     fijarBaseNube(doc.exists ? (doc.data()._rev || 0) : 0);
     if (!doc.exists) baseNube = null;
     sincronizacionInicialLista = true;
+    if (remotoSinFusionar) { baseNube = remotoSinFusionar; programarSyncNube(); } else guardarBaseLocal();
     setTimeout(tareasDeArchivo, 2500);
     iniciarEscuchaNube();
     if ((!doc.exists && clubGlobal.nombre) || (esOtroClub() && window.club2Renombrado)) programarSyncNube();
@@ -20792,6 +20793,117 @@ function fijarBaseNube(rev) {
   baseNube = datosComparablesNube(estadoCompletoParaNube());
 }
 function igualJSON(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+// ===== QUE NADA SE PIERDA SI LA NUBE FALLA =====
+// 1) Este dispositivo guarda «lo último que vio en la nube» (la base). Si al abrir la app tiene cambios que no llegaron
+//    a subir, NO se pisan con lo de la nube: se fusionan con ella y se suben.
+// 2) Mientras haya cambios sin subir se ve un aviso grande, se reintenta y se fuerza a reconectar.
+// 3) Antes de fusionar se guarda una copia en el propio dispositivo, por si acaso.
+let pendienteDesde = 0, ultimoErrorNube = '', subidaEmpezada = 0, ultimoReconectar = 0, ultimoRescate = 0;
+function puedeSubirCambios() { return firebaseDisponible && !esVistaPublica() && !(typeof esTrabajador === 'function' && esTrabajador()) && !(typeof esSoloLectura === 'function' && esSoloLectura()); }
+function guardarBaseLocal() {
+  // Si no cabe (almacenamiento del navegador lleno) se quita: sin base fiable no se fusiona al abrir.
+  try { if (baseNube) localStorage.setItem('badmintonNubeBase', JSON.stringify({ rev: revNube, base: baseNube })); }
+  catch (e) { console.warn('No se pudo guardar la base local', e); try { localStorage.removeItem('badmintonNubeBase'); } catch (x) {} }
+}
+// Cinturón de seguridad: si a este dispositivo le FALTAN muchas cosas que sí estaban en su base, no es «he borrado esto»,
+// es que sus datos locales están incompletos (navegador que borra datos, almacenamiento lleno…). Entonces no se fusiona.
+function localIncompleto(base, local) {
+  if (JSON.stringify(local).length < JSON.stringify(base).length * 0.6) return true;
+  const listas = [['taller', 'pedidos'], ['taller', 'ventasTienda'], ['taller', 'clientes'], ['taller', 'articulos'], ['jugadoresGlobal']];
+  return listas.some(ruta => {
+    const de = o => ruta.reduce((x, k) => (x && x[k] != null) ? x[k] : null, o);
+    const b = de(base), l = de(local);
+    if (!Array.isArray(b) || b.length < 4) return false;
+    const enLocal = new Set((Array.isArray(l) ? l : []).map(x => x && x.id));
+    const faltan = b.filter(x => x && x.id != null && !enLocal.has(x.id)).length;
+    return faltan > Math.max(3, b.length * 0.1);
+  });
+}
+function leerBaseLocal() { try { const g = JSON.parse(localStorage.getItem('badmintonNubeBase') || 'null'); return g && g.base ? g : null; } catch (e) { return null; } }
+function marcarPendienteNube() {
+  if (!pendienteDesde) { pendienteDesde = Date.now(); try { if (!localStorage.getItem('badmintonNubePendiente')) localStorage.setItem('badmintonNubePendiente', String(pendienteDesde)); } catch (e) {} }
+}
+function marcarTodoSubido() {
+  pendienteDesde = 0; ultimoErrorNube = ''; subidaEmpezada = 0;
+  try { localStorage.removeItem('badmintonNubePendiente'); } catch (e) {}
+  guardarBaseLocal(); pintarAvisoSinGuardar();
+}
+// Al abrir: aplica lo de la nube sin perder lo que este dispositivo tenía sin subir. Devuelve lo remoto si hubo que fusionar.
+function aplicarNubeAlArrancar(raw) {
+  let pend = null;
+  try {
+    const marca = localStorage.getItem('badmintonNubePendiente'), g = leerBaseLocal();
+    if (marca && g && puedeSubirCambios() && !esOtroClub()) {
+      const local = datosComparablesNube(estadoCompletoParaNube());
+      // Si a lo local le falta mucho de lo que había en la base, es que este navegador perdió sus datos: no es un cambio, manda la nube.
+      if (!igualJSON(local, g.base)) { if (!localIncompleto(g.base, local)) pend = { base: g.base, local: local, desde: parseInt(marca, 10) || 0 }; else guardarRescateLocal('datos locales incompletos al abrir', local); }
+    }
+  } catch (e) { console.warn('No se pudo comprobar lo pendiente', e); }
+  if (!pend) { aplicarDatosDeNube(raw); try { localStorage.removeItem('badmintonNubePendiente'); } catch (e) {} return null; }
+  const remoto = datosComparablesNube(desenvolverArraysAnidados(raw));
+  guardarRescateLocal('cambios sin subir al abrir', pend.local);
+  let fusion; try { fusion = fusionar3(pend.base, pend.local, remoto); } catch (e) { console.warn('Fusión al arrancar', e); fusion = null; }
+  if (!fusion) { aplicarDatosDeNube(raw); return null; }
+  aplicarDatosDeNube(fusion);
+  pendienteDesde = pend.desde || Date.now();
+  window.__recuperadoAlAbrir = true;
+  return remoto;
+}
+function pintarAvisoSinGuardar() {
+  let b = document.getElementById('avisoSinGuardar');
+  const min = pendienteDesde ? Math.floor((Date.now() - pendienteDesde) / 60000) : 0;
+  const mostrar = puedeSubirCambios() && pendienteDesde && (Date.now() - pendienteDesde > 40000);
+  if (!mostrar) { if (b) b.remove(); document.body.classList.remove('con-aviso-nube'); return; }
+  if (!b) {
+    b = document.createElement('div'); b.id = 'avisoSinGuardar'; b.setAttribute('role', 'alert');
+    b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:2147483000;background:#B3261E;color:#fff;padding:10px 14px;font:700 15px/1.35 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;text-align:center;';
+    const t = document.createElement('span'); t.className = 'asg-txt';
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'asg-btn'; btn.textContent = 'Reintentar ahora';
+    btn.style.cssText = 'background:#fff;color:#B3261E;border:0;border-radius:8px;padding:6px 12px;font:700 14px system-ui,sans-serif;cursor:pointer;';
+    btn.onclick = () => { reconectarNube(true); };
+    b.appendChild(t); b.appendChild(btn); document.body.appendChild(b);
+  }
+  document.body.classList.add('con-aviso-nube');
+  const sinRed = typeof navigator !== 'undefined' && navigator.onLine === false;
+  b.querySelector('.asg-txt').textContent = '⚠️ Hay cambios SIN GUARDAR en la nube desde hace ' + (min < 1 ? 'menos de 1 min' : min + ' min') + '. '
+    + (sinRed ? 'Este dispositivo no tiene internet. ' : '') + 'Siguen en este dispositivo y se subirán solos al volver la conexión. Hasta que desaparezca este aviso, no apagues el equipo ni cierres el navegador.'
+    + (ultimoErrorNube ? ' (' + ultimoErrorNube + ')' : '');
+}
+function reconectarNube(aMano) {
+  ultimoReconectar = Date.now();
+  const seguir = () => { if (subiendoNube && Date.now() - subidaEmpezada > 60000) subiendoNube = false; if (!subiendoNube) { clearTimeout(nubeSyncTimer); nubeSyncTimer = null; subirNube(); } };
+  try { if (firebaseDb && firebaseDb.disableNetwork) { firebaseDb.disableNetwork().then(() => firebaseDb.enableNetwork()).then(seguir, seguir); return; } } catch (e) {}
+  seguir();
+}
+function vigilarNube() {
+  try {
+    if (!puedeSubirCambios() || !sincronizacionInicialLista) { pintarAvisoSinGuardar(); return; }
+    const ahora = Date.now();
+    if (pendienteDesde && ahora - pendienteDesde > 60000 && ahora - ultimoReconectar > 60000) reconectarNube(false);
+    if (pendienteDesde && ahora - pendienteDesde > 300000 && ahora - ultimoRescate > 900000) { ultimoRescate = ahora; guardarRescateLocal('cambios sin subir', datosComparablesNube(estadoCompletoParaNube(true))); }
+    pintarAvisoSinGuardar();
+  } catch (e) { console.warn('Vigilancia de la nube', e); }
+}
+setInterval(vigilarNube, 10000);
+window.addEventListener('online', () => { if (pendienteDesde) reconectarNube(false); });
+// Al volver a la pestaña (o al despertar el ordenador) se comprueba enseguida si quedó algo sin subir
+document.addEventListener('visibilitychange', () => { if (!document.hidden && pendienteDesde && Date.now() - pendienteDesde > 15000) reconectarNube(false); });
+// ----- Copias guardadas en el propio dispositivo (no dependen de la nube) -----
+const MAX_RESCATES = 8;
+function bdRescate() {
+  return new Promise((ok, mal) => { try { const r = indexedDB.open('olimpiaRescate', 1); r.onupgradeneeded = () => r.result.createObjectStore('copias', { keyPath: 'ts' }); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); } catch (e) { mal(e); } });
+}
+function guardarRescateLocal(motivo, datos) {
+  return bdRescate().then(db => new Promise((ok, mal) => {
+    const tx = db.transaction('copias', 'readwrite'), st = tx.objectStore('copias');
+    st.put({ ts: Date.now(), motivo: motivo, club: window.CLUB_CTX || '', json: JSON.stringify(datos) });
+    st.getAllKeys().onsuccess = (e) => { const k = e.target.result || []; k.slice(0, Math.max(0, k.length - MAX_RESCATES)).forEach(x => st.delete(x)); };
+    tx.oncomplete = () => ok(); tx.onerror = () => mal(tx.error);
+  })).catch(e => console.warn('No se pudo guardar la copia local', e));
+}
+function listarRescatesLocales() {
+  return bdRescate().then(db => new Promise((ok) => { const q = db.transaction('copias').objectStore('copias').getAll(); q.onsuccess = () => ok((q.result || []).filter(x => (x.club || '') === (window.CLUB_CTX || '')).sort((a, b) => b.ts - a.ts)); q.onerror = () => ok([]); })).catch(() => []);
+}
 // Fusión a tres bandas: b = lo último que este dispositivo vio en la nube, l = lo local, r = lo que hay ahora en la nube
 function fusionar3(b, l, r) {
   if (igualJSON(l, b)) return r;
@@ -21019,7 +21131,7 @@ function guardarCopiaNube(id, motivo) {
   });
 }
 function listarCopiasNube() {
-  return coleccionCopias().get().then(snap => { const l = []; snap.forEach(d => { const x = d.data(); l.push({ id: d.id, creado: x.creado, kb: x.kb, motivo: x.motivo }); }); return l.sort((a, b) => (b.creado || 0) - (a.creado || 0)); });
+  return coleccionCopias().get({ source: 'server' }).then(snap => { const l = []; snap.forEach(d => { const x = d.data(); l.push({ id: d.id, creado: x.creado, kb: x.kb, motivo: x.motivo }); }); return l.sort((a, b) => (b.creado || 0) - (a.creado || 0)); });
 }
 let copiaDiariaEnCurso = false;
 function copiaDiariaAutomatica() {
@@ -21096,6 +21208,19 @@ function panelEspacioYCopias() {
   });
   pintar();
   caja.appendChild(lista);
+  const loc = el('div', { class: 'nube-rescates', style: 'margin-top:14px;' });
+  listarRescatesLocales().then(l => {
+    if (!l.length) return;
+    loc.appendChild(el('h3', { style: 'margin:0 0 4px;' }, '💾 Copias guardadas en este dispositivo'));
+    loc.appendChild(el('div', { class: 'sub' }, 'Se guardan solas en este aparato cuando hay cambios que no han podido subir a la nube. No dependen de internet.'));
+    l.forEach(c => loc.appendChild(el('div', { class: 'nube-rescate', style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid rgba(0,0,0,.08);' },
+      el('span', {}, new Date(c.ts).toLocaleString('es-ES', { dateStyle: 'full', timeStyle: 'short' }) + ' · ' + Math.round(c.json.length / 1024) + ' KB · ' + c.motivo),
+      el('button', { class: 'btn btn-ghost btn-sm nube-rescate-restaurar', type: 'button', onclick: () => {
+        if (!confirm('¿Recuperar los datos como estaban en este dispositivo el ' + new Date(c.ts).toLocaleString('es-ES') + '?\n\nSe sustituyen los datos actuales por los de esa copia. Antes se guarda una copia en la nube de cómo está ahora.')) return;
+        guardarCopiaNube('antes-de-restaurar', 'antes de restaurar').catch(() => {}).then(() => { aplicarDatosDeNube(JSON.parse(c.json)); refrescarPantallaActual(); programarSyncNube(); alert('✅ Datos recuperados de la copia de este dispositivo.'); renderClub(); });
+      } }, 'Restaurar'))));
+  });
+  caja.appendChild(loc);
   caja.appendChild(el('button', { class: 'btn btn-ghost btn-sm nube-copia-ahora', type: 'button', style: 'margin-top:8px;', onclick: (ev) => {
     const b = ev.currentTarget; b.disabled = true; b.textContent = 'Guardando…';
     guardarCopiaNube('manual-' + Date.now().toString(36), 'manual').then(() => { try { localStorage.removeItem('badmintonCopiaError'); } catch (x) {} b.textContent = '✅ Copia guardada'; pintar(); }).catch(er => { alert('No se pudo guardar la copia: ' + (er.code || er.message)); b.textContent = '💾 Hacer una copia ahora'; }).then(() => { b.disabled = false; });
@@ -21107,6 +21232,7 @@ function programarSyncNube() {
   if (esVistaPublica()) return;
   if (typeof esTrabajador === 'function' && esTrabajador()) return;
   if (!sincronizacionInicialLista) return;
+  marcarPendienteNube();
   clearTimeout(nubeSyncTimer);
   nubeSyncTimer = setTimeout(subirNube, 700);
 }
@@ -21121,21 +21247,23 @@ function subirNube() {
   if (subiendoNube) { nubeSyncTimer = setTimeout(subirNube, 400); return; }
   tareasDeArchivo();
   const local = datosComparablesNube(estadoCompletoParaNube());
-  if (baseNube && igualJSON(local, baseNube)) { aplicarRemotoPendiente(); return; }
+  if (baseNube && igualJSON(local, baseNube)) { marcarTodoSubido(); aplicarRemotoPendiente(); return; }
+  marcarPendienteNube();
   const tamanoAprox = JSON.stringify(local).length;
   if (tamanoAprox > 900000) {
     marcarEstadoNube('⚠️ Nube: los datos pesan demasiado (' + Math.round(tamanoAprox / 1024) + ' KB, máximo ~900 KB). Revisa si algún jugador tiene una foto muy pesada.');
     return;
   }
   marcarEstadoNube('☁️ Guardando en la nube…');
-  subiendoNube = true;
+  subiendoNube = true; subidaEmpezada = Date.now();
   const ref = docNube();
   firebaseDb.runTransaction(t => t.get(ref).then(doc => {
     const remotoRaw = doc.exists ? doc.data() : null;
     const remRev = (remotoRaw && remotoRaw._rev) || 0;
     let datos = local, fusionado = false;
-    if (remotoRaw && remRev !== revNube && baseNube) {
-      datos = fusionar3(baseNube, local, datosComparablesNube(desenvolverArraysAnidados(remotoRaw)));
+    if (remotoRaw && remRev !== revNube) {
+      // Sin base (no se pudo leer la nube al abrir y no hay base guardada) se unen las dos versiones: nunca se pisa la nube a ciegas.
+      datos = fusionar3(baseNube || {}, local, datosComparablesNube(desenvolverArraysAnidados(remotoRaw)));
       fusionado = true;
     }
     const payload = envolverArraysAnidados(JSON.parse(JSON.stringify(Object.assign({}, datos, { actualizadoEn: Date.now(), _rev: remRev + 1, _disp: DISPOSITIVO_NUBE }))));
@@ -21148,12 +21276,15 @@ function subirNube() {
     if (fusionado) { aplicarDatosDeNube(datos); refrescarPantallaActual(); }
     reintentoPermisoNube = false;
     marcarEstadoNube('☁️ Sincronizado');
+    if (igualJSON(datosComparablesNube(estadoCompletoParaNube()), baseNube)) marcarTodoSubido(); else guardarBaseLocal();
+    if (window.__recuperadoAlAbrir) { window.__recuperadoAlAbrir = false; setTimeout(() => { try { alert('✅ Este dispositivo tenía cambios que no habían llegado a subir a la nube. Se han conservado y ya están guardados.'); } catch (e) {} }, 300); }
     subirCopiaPublica();
     avisarEspacioNube(); copiaDiariaAutomatica();
     // Por si hubo cambios mientras se subía
     if (!nubeSyncTimer) nubeSyncTimer = setTimeout(subirNube, 300);
   }).catch(err => {
     subiendoNube = false;
+    ultimoErrorNube = String((err && (err.code || err.message)) || 'error').slice(0, 80);
     console.warn('Error subiendo a la nube:', err);
     if (/permission-denied/.test(String((err && (err.code || err.message)) || ''))) {
       let u = null; try { u = authDisponible ? authFb().currentUser : null; } catch (e) { u = null; }
@@ -21198,7 +21329,7 @@ function aplicarRemotoPendiente() {
   const raw = remotoPendiente; remotoPendiente = null;
   if ((raw._rev || 0) <= revNube) return;
   aplicarDatosDeNube(raw);
-  fijarBaseNube(raw._rev || 0);
+  fijarBaseNube(raw._rev || 0); guardarBaseLocal();
   refrescarPantallaActual();
   marcarEstadoNube('☁️ Sincronizado · actualizado desde otro dispositivo');
 }
@@ -23518,8 +23649,9 @@ function arranqueLegado() {
     if (esVistaPublica() && !doc.exists) return docNube().get().then(d2 => ({ doc: d2, ref: docNube() }));
     return { doc, ref: refInicial };
   }).then(({ doc, ref: refDatos }) => {
+    let remotoSinFusionar = null;
     if (doc.exists) {
-      aplicarDatosDeNube(doc.data());
+      if (esVistaPublica()) aplicarDatosDeNube(doc.data()); else remotoSinFusionar = aplicarNubeAlArrancar(doc.data());
       marcarEstadoNube('☁️ Sincronizado');
     } else {
       marcarEstadoNube('☁️ Sincronizado');
@@ -23529,6 +23661,7 @@ function arranqueLegado() {
       if (!doc.exists) baseNube = null;
     }
     sincronizacionInicialLista = true;
+    if (!esVistaPublica()) { if (remotoSinFusionar) { baseNube = remotoSinFusionar; programarSyncNube(); } else guardarBaseLocal(); }
     if (!esVistaPublica()) setTimeout(tareasDeArchivo, 2500);
     if (!esVistaPublica()) iniciarEscuchaNube();
     if ((!doc.exists && clubGlobal.nombre) || (esOtroClub() && window.club2Renombrado)) programarSyncNube();
@@ -23571,6 +23704,7 @@ function arranqueLegado() {
     // La nube pide cuenta: en vez de abrir la app con una sesión local que no puede guardar, pedir entrar con la cuenta.
     if (!esVistaPublica() && /permission-denied/.test(String((err && (err.code || err.message)) || '')) && entrarConCuentasSinLista(true)) return;
     marcarEstadoNube('⚠️ Nube: ' + (err && err.code ? err.code : (err && err.message) || 'error desconocido'));
+    if (!esVistaPublica()) { const g = leerBaseLocal(); if (g) { baseNube = g.base; revNube = g.rev || 0; } ultimoErrorNube = 'no se pudo conectar al abrir'; marcarPendienteNube(); iniciarEscuchaNube(); }
     sincronizacionInicialLista = true;
     arrancarAppLocal();
   });

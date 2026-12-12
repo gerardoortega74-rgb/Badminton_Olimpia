@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap">
 <meta charset="UTF-8">
 <!-- build-id = versión de la app que se ve en la cabecera. Cámbialo en CADA publicación: vAAAAMMDD-nombre -->
-<meta name="build-id" content="v20261212-tablet-sin-clave">
+<meta name="build-id" content="v20261212-precio-ticket">
 <script>
 // Club activo: ?club=c2 abre el segundo club con SUS datos (en este dispositivo y en la nube van aparte de Olimpia).
 (function(){try{var c=new URLSearchParams(location.search).get('club')||'';if(!/^[a-z0-9]{1,12}$/.test(c))c='';window.CLUB_CTX=c;if(!c)return;
@@ -156,6 +156,12 @@ P.getItem=function(x){return g.call(this,k(this,x));};P.setItem=function(x,v){re
 .tph-raq:empty{display:none;}
 .tph-raq.conocida{color:#14713A;}
 .tph-raq.nueva{color:#8A5A00;}
+
+.tpv-l-precio{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;font-size:13px;color:#6B7A90;}
+.tpv-l-precio-btn{font:inherit;font-size:13px;border:1px dashed rgba(11,45,91,.35);border-radius:8px;background:#fff;color:#0B2D5B;padding:5px 8px;cursor:pointer;min-height:32px;}
+.tpv-l-precio-btn.cambiado{border-style:solid;border-color:#E0162B;color:#B01020;font-weight:800;}
+.tpv-l-precio-rst{font:inherit;border:0;background:#EEF2F7;border-radius:8px;width:32px;height:32px;cursor:pointer;color:#0B2D5B;font-size:16px;}
+.tpv-l-precio-inp{font:inherit;font-size:16px;width:84px;padding:6px 8px;border:2px solid #0B2D5B;border-radius:8px;text-align:right;}
 </style>
 <style>
 .cv-capa{position:fixed;inset:0;z-index:100500;background:rgba(10,14,20,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px;}
@@ -9844,7 +9850,7 @@ function tpvIcono(a) {
 }
 function tpvArticulos() { return state.articulos.filter(a => a.ventaTienda && !a.colorInactivo); }
 function tpvLineas() {
-  return tpvTicket.map(l => { const a = state.articulos.find(x => x.id === l.articuloId); return a ? { a, cantidad: l.cantidad, precio: a.precio || 0, importe: (a.precio || 0) * l.cantidad } : null; }).filter(Boolean);
+  return tpvTicket.map(l => { const a = state.articulos.find(x => x.id === l.articuloId); if (!a) return null; const cambiado = typeof l.precio === 'number' && l.precio !== (a.precio || 0), precio = cambiado ? l.precio : (a.precio || 0); return { a, cantidad: l.cantidad, precio, cambiado, importe: Math.round(precio * l.cantidad * 100) / 100 }; }).filter(Boolean);
 }
 function tpvTotal() { return tpvLineas().reduce((s, l) => s + l.importe, 0); }
 function tpvAnadir(a, silencioso) {
@@ -10284,6 +10290,31 @@ function tpvAbrirTicket(v, recienCobrado) {
         el('button', { class: 'btn btn-ghost', onclick: () => { root.innerHTML = ''; } }, recienCobrado ? 'Nueva venta' : 'Cerrar')),
     )));
 }
+// Precio de una línea del ticket: se puede cambiar antes de cobrar (solo para esta venta; el artículo no cambia)
+function tpvPrecioLinea(l, enVentana) {
+  const caja = el('div', { class: 'tpv-l-precio' });
+  const fijar = v => { const t = tpvTicket.find(x => x.articuloId === l.a.id); if (!t) return; if (v === null || v === (l.a.precio || 0)) delete t.precio; else t.precio = v; tpvRepintar(enVentana); };
+  const editar = () => {
+    const inp = el('input', { type: 'text', inputmode: 'decimal', class: 'tpv-l-precio-inp', 'aria-label': 'Precio por unidad de ' + l.a.nombre, value: String(l.precio).replace('.', ',') });
+    let hecho = false;
+    const guardar = () => {
+      if (hecho) return; hecho = true;
+      const v = Math.round(parseFloat(String(inp.value).replace(',', '.').replace(/[^\d.]/g, '')) * 100) / 100;
+      if (!isFinite(v) || v < 0) { tpvRepintar(enVentana); return; }
+      fijar(v);
+    };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); guardar(); } else if (e.key === 'Escape') { hecho = true; tpvRepintar(enVentana); } });
+    inp.addEventListener('blur', guardar);
+    caja.innerHTML = ''; caja.append(inp, el('span', {}, '€ / ud.'));
+    inp.focus(); inp.select();
+  };
+  caja.appendChild(el('button', { type: 'button', class: 'tpv-l-precio-btn' + (l.cambiado ? ' cambiado' : ''), title: 'Cambiar el precio para esta venta', onclick: editar }, '✏️ ' + euros(l.precio) + ' / ud.'));
+  if (l.cambiado) {
+    caja.appendChild(el('s', {}, euros(l.a.precio || 0)));
+    caja.appendChild(el('button', { type: 'button', class: 'tpv-l-precio-rst', title: 'Volver al precio normal', 'aria-label': 'Volver al precio normal', onclick: () => fijar(null) }, '↺'));
+  }
+  return caja;
+}
 // Contenido del ticket en curso (se usa en la columna de la derecha en PC y en la ventana del móvil)
 function tpvPanelTicket(enVentana) {
   const lineas = tpvLineas();
@@ -10294,7 +10325,7 @@ function tpvPanelTicket(enVentana) {
   const lista = el('div', { class: 'tpv-lineas' });
   lineas.forEach(l => {
     lista.appendChild(el('div', { class: 'tpv-linea' },
-      el('div', { class: 'tpv-l-nom' }, el('b', {}, l.a.nombre), el('small', {}, euros(l.precio) + ' / ud.')),
+      el('div', { class: 'tpv-l-nom' }, el('b', {}, l.a.nombre), tpvPrecioLinea(l, enVentana)),
       el('div', { class: 'tpv-paso' },
         el('button', { type: 'button', 'aria-label': 'Quitar uno', onclick: () => { const t = tpvTicket.find(x => x.articuloId === l.a.id); if (!t) return; t.cantidad--; if (t.cantidad <= 0) tpvTicket = tpvTicket.filter(x => x !== t); tpvRepintar(enVentana); } }, '−'),
         el('b', {}, String(l.cantidad)),

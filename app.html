@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap">
 <meta charset="UTF-8">
 <!-- build-id = versión de la app que se ve en la cabecera. Cámbialo en CADA publicación: vAAAAMMDD-nombre -->
-<meta name="build-id" content="v20261205-no-perder-datos">
+<meta name="build-id" content="v20261212-pantalla-taller">
 <script>
 // Club activo: ?club=c2 abre el segundo club con SUS datos (en este dispositivo y en la nube van aparte de Olimpia).
 (function(){try{var c=new URLSearchParams(location.search).get('club')||'';if(!/^[a-z0-9]{1,12}$/.test(c))c='';window.CLUB_CTX=c;if(!c)return;
@@ -63,6 +63,59 @@ P.getItem=function(x){return g.call(this,k(this,x));};P.setItem=function(x,v){re
   #introClubs .ic-logos.tres .ic-nombre{letter-spacing:.18em;font-size:11px;}
   #introClubs.ic-principal .ic-titulo h1{font-size:clamp(24px,8vw,40px);padding:0 10px;}}
 @media (prefers-reduced-motion:reduce){#introClubs *{animation-duration:.01s !important;transition-duration:.01s !important;}}
+
+/* ----- Pantalla de taller (tablet) ----- */
+.pt{position:fixed;inset:0;z-index:2147482000;background:#071A33;color:#fff;display:flex;flex-direction:column;font-family:'Archivo',system-ui,sans-serif;overflow:hidden;}
+.pt-cab{display:flex;align-items:center;gap:2vw;padding:1.2vh 2vw;background:#0B2545;border-bottom:.6vh solid #E0162B;flex:none;}
+.pt-cab-t{display:flex;flex-direction:column;line-height:1.1;margin-right:auto;}
+.pt-cab-t b{font-size:clamp(16px,2.6vh,30px);letter-spacing:.06em;}
+.pt-cab-t span{font-size:clamp(11px,1.6vh,18px);opacity:.7;}
+.pt-reloj{font-size:clamp(20px,3.6vh,44px);font-weight:800;font-variant-numeric:tabular-nums;}
+.pt-btn{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:10px;width:clamp(40px,5.4vh,60px);height:clamp(40px,5.4vh,60px);font-size:clamp(18px,2.6vh,28px);cursor:pointer;}
+.pt-cuerpo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,38fr) minmax(0,62fr);gap:2vw;padding:2vh 2vw;}
+.pt-foto{min-height:0;border-radius:18px;background:#0B2545;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.pt-foto img{width:100%;height:100%;object-fit:contain;}
+.pt-sinfoto{display:flex;flex-direction:column;align-items:center;gap:1vh;font-size:clamp(60px,14vh,160px);opacity:.35;}
+.pt-sinfoto span{font-size:clamp(14px,2.2vh,24px);}
+.pt-info{min-height:0;display:flex;flex-direction:column;gap:1.4vh;overflow:hidden;}
+.pt-raqueta{font-family:'Big Shoulders Display','Archivo',sans-serif;font-weight:800;font-size:clamp(30px,7.4vh,92px);line-height:1;overflow-wrap:anywhere;}
+.pt-cliente{font-size:clamp(18px,3.4vh,40px);font-weight:600;color:#BFD0E8;}
+.pt-cuerdas{display:flex;flex-direction:column;gap:1vh;}
+.pt-cuerda{display:flex;align-items:center;gap:2vw;background:#0F2E57;border-radius:16px;padding:1.2vh 1.6vw;}
+.pt-cuerda-n{flex:1;min-width:0;display:flex;flex-direction:column;}
+.pt-cuerda-n span{font-size:clamp(11px,1.7vh,18px);letter-spacing:.1em;color:#8FA8CC;font-weight:700;}
+.pt-cuerda-n b{font-size:clamp(17px,3.3vh,38px);line-height:1.15;overflow-wrap:anywhere;}
+.pt-cuerda-n i{font-style:normal;font-size:clamp(12px,1.9vh,20px);color:#8FA8CC;}
+.pt-kg{flex:none;display:flex;align-items:baseline;gap:.5vw;color:#FFD23F;}
+.pt-kg b{font-family:'Big Shoulders Display','Archivo',sans-serif;font-size:clamp(44px,11vh,140px);line-height:.9;font-variant-numeric:tabular-nums;}
+.pt-kg span{font-size:clamp(16px,3vh,34px);font-weight:700;}
+.pt-chips{display:flex;flex-wrap:wrap;gap:1vh 1vw;}
+.pt-chip{background:#1B3F73;border-radius:999px;padding:.7vh 1.4vw;font-size:clamp(13px,2.3vh,26px);font-weight:700;}
+.pt-chip.fuerte{background:#E0162B;}
+.pt-notas{background:#FFF4C2;color:#3A2E00;border-radius:14px;padding:1vh 1.4vw;font-size:clamp(14px,2.5vh,28px);font-weight:600;overflow-wrap:anywhere;}
+.pt-notas span{display:block;font-size:.6em;letter-spacing:.1em;opacity:.7;}
+.pt-crono{margin-top:auto;display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.4vw;background:#0B2545;border-radius:18px;padding:1.4vh 1.6vw 1.8vh;}
+.pt-t{display:flex;flex-direction:column;align-items:center;line-height:1;}
+.pt-t b{font-family:'Big Shoulders Display','Archivo',sans-serif;font-size:clamp(34px,8.4vh,104px);font-variant-numeric:tabular-nums;}
+.pt-t span{font-size:clamp(12px,2vh,22px);color:#8FA8CC;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-top:.4vh;}
+.pt-t-resta b{color:#5BE39A;}
+.pt-crono.tarde .pt-t-resta b{color:#FF5A5A;}
+.pt-barra{grid-column:1 / -1;height:1.4vh;background:rgba(255,255,255,.14);border-radius:999px;overflow:hidden;}
+.pt-barra i{display:block;height:100%;width:0;background:#5BE39A;border-radius:999px;}
+.pt-crono.tarde .pt-barra i{background:#FF5A5A;}
+.pt-otras{font-size:clamp(12px,2vh,22px);color:#8FA8CC;text-align:center;}
+.pt-vacia .pt-cuerpo{grid-template-columns:1fr;}
+.pt-nada{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;text-align:center;}
+.pt-nada-t{font-family:'Big Shoulders Display','Archivo',sans-serif;font-size:clamp(34px,9vh,110px);font-weight:800;line-height:1;}
+.pt-nada-s{font-size:clamp(16px,3vh,36px);color:#BFD0E8;}
+.pt-sig{margin-top:2vh;background:#0F2E57;border-radius:18px;padding:2vh 3vw;display:flex;flex-direction:column;gap:.6vh;max-width:90vw;}
+.pt-sig span{font-size:clamp(12px,2vh,22px);letter-spacing:.12em;color:#8FA8CC;font-weight:700;}
+.pt-sig b{font-size:clamp(22px,5vh,60px);line-height:1.05;overflow-wrap:anywhere;}
+.pt-sig i{font-style:normal;font-size:clamp(14px,2.6vh,30px);color:#BFD0E8;overflow-wrap:anywhere;}
+@media (orientation:portrait){
+  .pt-cuerpo{grid-template-columns:1fr;grid-template-rows:minmax(0,27fr) minmax(0,73fr);}
+  .pt-raqueta{font-size:clamp(28px,5.4vh,80px);} .pt-kg b{font-size:clamp(40px,8vh,120px);} .pt-t b{font-size:clamp(30px,6.4vh,90px);}
+}
 </style>
 <style>
 .cv-capa{position:fixed;inset:0;z-index:100500;background:rgba(10,14,20,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px;}
@@ -10716,6 +10769,127 @@ function panelEstadisticasTaller() {
   if (e.garantias) det.appendChild(el('div', { class: 'sub im-stats-gar', style: 'margin-top:10px;' }, '🛡️ ' + e.garantias + ' de las ' + e.total + ' raquetas son de garantía: cuentan como encordadas pero no suman ingresos.'));
   return det;
 }
+// ===== PANTALLA DE TALLER (para una tablet en el banco de encordar) =====
+// Enseña en grande la raqueta que se está encordando: foto, raqueta, dueño, cordaje, tensión, opciones y el tiempo.
+// Se actualiza sola: al pulsar «Empezar» en cualquier dispositivo, la tablet lo muestra.
+let pantallaTallerTimer = null, pantallaTallerFirma = '', pantallaFotoPedida = {};
+function ptKg(n) { return String(n).replace('.', ','); }
+function pantallaTallerDatos() {
+  const cola = pedidosEnCola();
+  const enCurso = cola.filter(x => x.estado === 'en_proceso').sort((a, b) => (b.horaInicio || 0) - (a.horaInicio || 0));
+  return { p: enCurso[0] || null, otras: enCurso.length - 1, siguiente: cola.find(x => x.estado === 'pendiente') || null, enCola: cola.filter(x => x.estado === 'pendiente').length };
+}
+function pantallaTallerPedirFoto(p) {
+  if (!p || p.fotoAntes || !p.tieneFotoAntes || !window.traerFotoPedidoDeNube) return;
+  const n = pantallaFotoPedida[p.id] || 0; if (n >= 6 || (n && Date.now() - pantallaFotoPedida['t' + p.id] < 5000)) return;
+  pantallaFotoPedida[p.id] = n + 1; pantallaFotoPedida['t' + p.id] = Date.now();
+  window.traerFotoPedidoDeNube(p.id).then(f => { if (f && f.fotoAntes) { const x = state.pedidos.find(q => q.id === p.id); if (x) { x.fotoAntes = f.fotoAntes; pantallaTallerFirma = ''; } } }).catch(() => {});
+}
+function pintarPantallaTaller() {
+  const root = document.getElementById('pantallaTaller'); if (!root) return;
+  const d = pantallaTallerDatos(), p = d.p;
+  const cuerpo = root.querySelector('.pt-cuerpo'); cuerpo.innerHTML = '';
+  root.classList.toggle('pt-vacia', !p);
+  if (!p) {
+    const s = d.siguiente, cli = s ? clienteDe(s.clienteId) : null;
+    cuerpo.appendChild(el('div', { class: 'pt-nada' },
+      el('div', { class: 'pt-nada-t' }, 'Ninguna raqueta en curso'),
+      el('div', { class: 'pt-nada-s' }, d.enCola ? (d.enCola === 1 ? '1 raqueta esperando en la cola' : d.enCola + ' raquetas esperando en la cola') : 'La cola está vacía'),
+      s ? el('div', { class: 'pt-sig' }, el('span', {}, 'SIGUIENTE'), el('b', {}, s.marcaModelo || 'Raqueta sin especificar'),
+        el('i', {}, (cli ? cli.nombre + ' · ' : '') + nombreCordajeDe(s) + ' · ' + fmtTension(s))) : null));
+    return;
+  }
+  pantallaTallerPedirFoto(p);
+  const cli = clienteDe(p.clienteId), cor = cordajeDe(p.cordajeId), corH = p.cordajeIdH ? cordajeDe(p.cordajeIdH) : null;
+  const v = p.tensionVertical, h = p.tensionHorizontal;
+  const fila = (etq, nombre, kg, metros) => el('div', { class: 'pt-cuerda' },
+    el('div', { class: 'pt-cuerda-n' }, el('span', {}, etq), el('b', {}, nombre), metros ? el('i', {}, ptKg(metros) + ' m') : null),
+    el('div', { class: 'pt-kg' }, el('b', {}, kg ? ptKg(kg) : '—'), el('span', {}, 'kg')));
+  const cuerdas = el('div', { class: 'pt-cuerdas' });
+  if (corH) {
+    cuerdas.appendChild(fila('VERTICALES', cor ? cor.nombre : 'Sin especificar', v || h, p.cantidadCordaje));
+    cuerdas.appendChild(fila('HORIZONTALES', corH.nombre, h || v, p.cantidadCordajeH));
+  } else {
+    const nombre = cor ? cor.nombre : 'Lo trae el cliente / sin elegir';
+    if (v && h && v !== h) { cuerdas.appendChild(fila('VERTICALES', nombre, v, p.cantidadCordaje)); cuerdas.appendChild(fila('HORIZONTALES', nombre, h, null)); }
+    else cuerdas.appendChild(fila('CORDAJE', nombre, v || h, p.cantidadCordaje));
+  }
+  const chips = el('div', { class: 'pt-chips' });
+  const chip = (t, cls) => chips.appendChild(el('span', { class: 'pt-chip' + (cls ? ' ' + cls : '') }, t));
+  if (p.pretensado) chip('⚡ PRETENSADO', 'fuerte');
+  if (corH) chip('HÍBRIDO');
+  if (!cor && !corH) chip('CORDAJE DEL CLIENTE');
+  if (p.garantia) chip('🛡️ GARANTÍA');
+  ((p.articulosAdicionales) || []).filter(i => i && i.cantidad > 0).forEach(i => chip('➕ ' + i.cantidad + ' × ' + (i.nombre || 'Artículo')));
+  const estimada = horaEstimadaPara(p.id);
+  const llevas = el('b', { class: 'pt-llevas' }, '0:00'), resta = el('b', { class: 'pt-resta' }, '—'), restaEt = el('span', { class: 'pt-resta-et' }, 'te quedan'), barraIn = el('i');
+  const crono = el('div', { class: 'pt-crono' },
+    el('div', { class: 'pt-t' }, llevas, el('span', {}, 'llevas')),
+    el('div', { class: 'pt-t pt-t-resta' }, resta, restaEt),
+    el('div', { class: 'pt-t pt-t-hora' }, el('b', {}, estimada ? fmtHora(estimada) : '—'), el('span', {}, 'lista hacia')),
+    el('div', { class: 'pt-barra' }, barraIn));
+  crono.__pinta = () => {
+    const ahora = Date.now(), ini = p.horaInicio || ahora;
+    llevas.textContent = fmtCrono(ahora - ini);
+    if (estimada) {
+      const falta = estimada - ahora, tarde = falta < 0;
+      resta.textContent = (tarde ? '+' : '') + fmtCrono(Math.abs(falta)); restaEt.textContent = tarde ? 'de más' : 'te quedan';
+      crono.classList.toggle('tarde', tarde);
+      barraIn.style.width = Math.min(100, Math.max(0, (ahora - ini) / Math.max(1, estimada - ini) * 100)).toFixed(1) + '%';
+    }
+  };
+  crono.__pinta();
+  cuerpo.appendChild(el('div', { class: 'pt-foto' }, p.fotoAntes ? el('img', { src: p.fotoAntes, alt: 'Foto de la raqueta' }) : el('div', { class: 'pt-sinfoto' }, '🏸', el('span', {}, p.tieneFotoAntes ? 'Cargando la foto…' : 'Sin foto'))));
+  cuerpo.appendChild(el('div', { class: 'pt-info' },
+    el('div', { class: 'pt-raqueta' }, p.marcaModelo || 'Raqueta sin especificar'),
+    el('div', { class: 'pt-cliente' }, '👤 ' + (cli ? cli.nombre : 'Cliente sin nombre')),
+    cuerdas,
+    chips.childNodes.length ? chips : null,
+    p.notas ? el('div', { class: 'pt-notas' }, el('span', {}, 'NOTAS'), p.notas) : null,
+    crono,
+    d.otras > 0 ? el('div', { class: 'pt-otras' }, '+ ' + d.otras + (d.otras === 1 ? ' raqueta más en curso' : ' raquetas más en curso')) : null));
+  ajustarPantallaTaller();
+}
+// Si hay mucho texto (notas largas, muchos extras) lo encoge lo justo para que todo quepa sin cortarse
+function ajustarPantallaTaller() {
+  const info = document.querySelector('#pantallaTaller .pt-info'); if (!info) return;
+  let z = 1; info.style.zoom = '';
+  while (info.scrollHeight > info.clientHeight + 1 && z > 0.45) { z -= 0.05; info.style.zoom = z.toFixed(2); }
+}
+function pantallaTallerLatido() {
+  const root = document.getElementById('pantallaTaller');
+  if (!root) { clearInterval(pantallaTallerTimer); pantallaTallerTimer = null; return; }
+  const d = pantallaTallerDatos(), p = d.p;
+  const firma = JSON.stringify(p ? [p.id, p.marcaModelo, p.clienteId, p.cordajeId, p.cordajeIdH, p.tensionVertical, p.tensionHorizontal, p.pretensado, p.garantia, p.notas, p.horaInicio, p.cantidadCordaje, p.cantidadCordajeH, textoExtras(p), !!p.fotoAntes, horaEstimadaPara(p.id), d.otras]
+    : ['nada', d.enCola, d.siguiente && d.siguiente.id, d.siguiente && d.siguiente.marcaModelo]);
+  if (firma !== pantallaTallerFirma) { pantallaTallerFirma = firma; pintarPantallaTaller(); }
+  else { const c = root.querySelector('.pt-crono'); if (c && c.__pinta) c.__pinta(); if (p) pantallaTallerPedirFoto(p); }
+  const r = root.querySelector('.pt-reloj'); if (r) r.textContent = fmtHora(Date.now());
+}
+function cerrarPantallaTaller() {
+  const root = document.getElementById('pantallaTaller'); if (root) root.remove();
+  clearInterval(pantallaTallerTimer); pantallaTallerTimer = null;
+  try { if (window.__ptWake) { window.__ptWake.release(); window.__ptWake = null; } } catch (e) {}
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+}
+function abrirPantallaTaller() {
+  if (document.getElementById('pantallaTaller')) return;
+  const despierta = () => { try { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(w => { window.__ptWake = w; }).catch(() => {}); } catch (e) {} };
+  const completa = () => { try { const r = document.getElementById('pantallaTaller'); if (document.fullscreenElement) document.exitFullscreen(); else if (r && r.requestFullscreen) r.requestFullscreen().catch(() => {}); } catch (e) {} };
+  const root = el('div', { id: 'pantallaTaller', class: 'pt' },
+    el('div', { class: 'pt-cab' },
+      el('div', { class: 'pt-cab-t' }, el('b', {}, 'EN EL BANCO'), el('span', {}, state.config.nombreTaller || 'IDERMAY CANTABRIA')),
+      el('div', { class: 'pt-reloj' }, fmtHora(Date.now())),
+      el('button', { type: 'button', class: 'pt-btn pt-completa', title: 'Pantalla completa', onclick: completa }, '⛶'),
+      el('button', { type: 'button', class: 'pt-btn pt-cerrar', title: 'Cerrar', onclick: cerrarPantallaTaller }, '✕')),
+    el('div', { class: 'pt-cuerpo' }));
+  document.body.appendChild(root);
+  if (!window.__ptResize) { window.__ptResize = true; window.addEventListener('resize', () => { pantallaTallerFirma = ''; }); }
+  despierta(); document.addEventListener('visibilitychange', () => { if (document.getElementById('pantallaTaller')) despierta(); });
+  pantallaTallerFirma = ''; pantallaFotoPedida = {};
+  pantallaTallerLatido();
+  clearInterval(pantallaTallerTimer); pantallaTallerTimer = setInterval(pantallaTallerLatido, 1000);
+}
 function viewCola() {
   const wrap = document.createDocumentFragment();
   const cola = pedidosEnCola();
@@ -10724,6 +10898,7 @@ function viewCola() {
   const panel = el('div', { class: 'panel' },
     el('h2', {}, 'Cola de trabajo'),
     el('div', { class: 'sub' }, 'Las raquetas, en el orden en que llegaron. Con ▲ ▼ puedes cambiar el orden.'),
+    el('button', { type: 'button', class: 'btn btn-ghost btn-sm pt-abrir', style: 'margin-bottom:10px;', onclick: abrirPantallaTaller }, '📺 Pantalla de taller (tablet)'),
   );
   escucharSolicitudesRaqueta();
   { const ps = panelSolicitudesRaqueta(); if (ps) panel.appendChild(ps); }
@@ -13625,7 +13800,7 @@ function pedidoDesdeCorreo(d) {
   clientePreseleccionadoId = id; activeTab = 'nuevo'; saveLocal();
 }
 function movimientoDesdeCorreo(d) { addMovimientoTaller(d); activeTab = 'contabilidad'; saveLocal(); }
-return { render, mount, getState, setState, saveLocal, irATab, addPedido, irAAlmacen: (sub) => { subTabCatalogo = sub; irA('catalogo'); }, pdfPendientesDeCobro, tituloTab, pedidoDesdeCorreo, movimientoDesdeCorreo };
+return { render, mount, getState, setState, saveLocal, irATab, addPedido, abrirPantalla: abrirPantallaTaller, irAAlmacen: (sub) => { subTabCatalogo = sub; irA('catalogo'); }, pdfPendientesDeCobro, tituloTab, pedidoDesdeCorreo, movimientoDesdeCorreo };
 })();
 
 </script>
@@ -18488,6 +18663,7 @@ function mostrarIntroClubes() {
 }
 
 function renderHome() {
+  if (window.__abrirPantallaTaller && (sesionActual || !accesoActivo())) { window.__abrirPantallaTaller = false; setTimeout(() => { try { showSection('taller'); if (currentSection === 'taller') TallerApp.abrirPantalla(); } catch (e) { console.warn(e); } }, 50); }
   const root = document.getElementById('homeScreen');
   root.innerHTML = '';
   if (typeof avisoVerificarEmail === 'function') { const av = avisoVerificarEmail(); if (av) root.appendChild(av); }
@@ -18805,6 +18981,15 @@ function guardarFotosTallerEnNube(pedidoId, fotoAntes, fotoDespues) {
     marcarEstadoNube('⚠️ No se pudo guardar la foto de la raqueta: ' + (err && err.message ? err.message : 'error desconocido'));
   });
 }
+// Trae la foto de una raqueta que llegó desde otro dispositivo (la pantalla de taller la pide cuando le falta)
+window.traerFotoPedidoDeNube = function (pedidoId) {
+  if (!firebaseDisponible) return Promise.resolve(null);
+  return coleccionFotosTaller().doc(pedidoId).get().then(d => {
+    if (!d.exists) return null;
+    const x = d.data() || {}; fotosPedidosCache[pedidoId] = { fotoAntes: x.fotoAntes || null, fotoDespues: x.fotoDespues || null };
+    return fotosPedidosCache[pedidoId];
+  });
+};
 let tarjetaVisitaCache = null;
 let logoTallerCache = null;
 let fotosArticulosCache = {};
@@ -23345,6 +23530,7 @@ function paginaPublicaActual() {
   return esVistaTiendaOnline() ? 'tienda' : esVistaPublicaTaller() ? 'seguimiento' : esVistaFormRaqueta() ? 'raqueta' : 'torneo';
 }
 function arrancarAppLocal() {
+  try { if (new URLSearchParams(location.search).get('pantalla') === '1') window.__abrirPantallaTaller = true; } catch (e) {}
   if (esVistaPublica() && typeof firebaseDb !== 'undefined' && firebaseDb) medirVisita(firebaseDb, paginaPublicaActual());
   if (esVistaTiendaOnline()) {
     renderTiendaOnline();

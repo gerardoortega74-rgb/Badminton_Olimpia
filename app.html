@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap">
 <meta charset="UTF-8">
 <!-- build-id = versión de la app que se ve en la cabecera. Cámbialo en CADA publicación: vAAAAMMDD-nombre -->
-<meta name="build-id" content="v20261212-pantalla-taller">
+<meta name="build-id" content="v20261212-historial-raquetas">
 <script>
 // Club activo: ?club=c2 abre el segundo club con SUS datos (en este dispositivo y en la nube van aparte de Olimpia).
 (function(){try{var c=new URLSearchParams(location.search).get('club')||'';if(!/^[a-z0-9]{1,12}$/.test(c))c='';window.CLUB_CTX=c;if(!c)return;
@@ -116,6 +116,46 @@ P.getItem=function(x){return g.call(this,k(this,x));};P.setItem=function(x,v){re
   .pt-cuerpo{grid-template-columns:1fr;grid-template-rows:minmax(0,27fr) minmax(0,73fr);}
   .pt-raqueta{font-size:clamp(28px,5.4vh,80px);} .pt-kg b{font-size:clamp(40px,8vh,120px);} .pt-t b{font-size:clamp(30px,6.4vh,90px);}
 }
+
+/* ----- Historial de raquetas (ficha del cliente y formulario) ----- */
+.im-hraq{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:6px;cursor:default;}
+.im-hraq-card{display:flex;gap:10px;border:1px solid rgba(11,45,91,.14);border-radius:12px;padding:8px;background:#fff;min-width:0;}
+.im-hraq-card img,.im-hraq-sin{width:72px;height:96px;flex:none;border-radius:8px;object-fit:cover;background:#EEF2F7;cursor:zoom-in;}
+.im-hraq-sin{display:flex;align-items:center;justify-content:center;font-size:30px;cursor:default;opacity:.6;}
+.im-hraq-txt{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:13px;}
+.im-hraq-txt b{font-size:14.5px;overflow-wrap:anywhere;}
+.im-hraq-txt span{color:#6B7A90;font-size:12px;}
+.im-hraq-txt small{color:#44546A;font-size:12px;overflow-wrap:anywhere;}
+.im-hraq-txt small.ult{color:#0B2D5B;font-weight:700;}
+.tph{display:flex;flex-direction:column;gap:10px;}
+.tph-msg{background:#EEF4FB;border-radius:12px;padding:12px 14px;color:#0B2D5B;font-size:14px;display:flex;flex-direction:column;gap:3px;}
+.tph-nuevo{background:#FFF6DA;color:#5A4500;}
+.tph-tit{display:flex;flex-direction:column;gap:2px;}
+.tph-tit b{font-size:17px;color:#0B2D5B;}
+.tph-tit span{font-size:13.5px;color:#6B7A90;}
+.tph-card{border:2px solid rgba(11,45,91,.14);border-radius:14px;background:#fff;overflow:hidden;}
+.tph-card.on{border-color:var(--tr,#E0162B);box-shadow:0 4px 14px rgba(224,22,43,.16);}
+.tph-cab{display:flex;align-items:center;gap:12px;width:100%;padding:10px;border:0;background:none;font:inherit;text-align:left;cursor:pointer;color:inherit;}
+.tph-cab img,.tph-sin{width:68px;height:90px;flex:none;border-radius:10px;object-fit:cover;background:#EEF2F7;}
+.tph-sin{display:flex;align-items:center;justify-content:center;font-size:30px;}
+.tph-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
+.tph-txt b{font-size:16px;color:#0B2D5B;overflow-wrap:anywhere;}
+.tph-txt small{font-size:12.5px;color:#6B7A90;}
+.tph-usar{flex:none;font-style:normal;font-weight:800;font-size:13px;background:var(--tn,#0B2D5B);color:#fff;border-radius:999px;padding:8px 12px;}
+.tph-card.on .tph-usar{background:var(--tr,#E0162B);}
+.tph-ops{display:flex;flex-direction:column;gap:6px;padding:0 10px 10px;}
+.tph-ops-tit{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#6B7A90;}
+.tph-op{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;width:100%;text-align:left;font:inherit;border:1px solid rgba(11,45,91,.14);border-radius:10px;background:#F7F9FC;padding:9px 10px;cursor:pointer;color:#0B2D5B;min-height:44px;}
+.tph-op span{font-weight:700;font-size:14px;overflow-wrap:anywhere;}
+.tph-op small{grid-column:1;font-size:12px;color:#6B7A90;}
+.tph-op i{grid-column:2;grid-row:1 / span 2;font-style:normal;font-weight:800;font-size:12.5px;color:var(--tr,#E0162B);}
+.tph-nueva{font:inherit;font-weight:800;font-size:15px;border:2px dashed rgba(11,45,91,.3);border-radius:14px;background:#fff;color:#0B2D5B;padding:13px;cursor:pointer;min-height:48px;}
+.tph-nueva.on{border-style:solid;border-color:var(--tr,#E0162B);}
+.tph-aviso{background:#E8F6EE;color:#14532D;border-radius:10px;padding:9px 12px;font-size:13.5px;font-weight:600;}
+.tph-raq{font-size:13.5px;font-weight:700;margin-top:-4px;}
+.tph-raq:empty{display:none;}
+.tph-raq.conocida{color:#14713A;}
+.tph-raq.nueva{color:#8A5A00;}
 </style>
 <style>
 .cv-capa{position:fixed;inset:0;z-index:100500;background:rgba(10,14,20,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px;}
@@ -9505,6 +9545,51 @@ function textoExtras(p) { return ((p && p.articulosAdicionales) || []).filter(i 
 function lineaExtras(p) { const t = textoExtras(p); return t ? el('div', { class: 'im-det im-extras' }, '➕ ', el('strong', {}, t)) : null; }
 function pedidosDeCliente(clienteId) { return state.pedidos.filter(p => p.clienteId === clienteId).sort((a, b) => b.horaLlegada - a.horaLlegada); }
 
+// ===== HISTORIAL DE RAQUETAS DE CADA CLIENTE =====
+// Agrupa sus pedidos por raqueta (mismo nombre): cuántas veces la ha traído, la última foto y las opciones que ha usado.
+function histNormTxt(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+function raquetasDeCliente(clienteId) {
+  const grupos = [], porClave = {};
+  pedidosDeCliente(clienteId).forEach(p => {   // del más reciente al más antiguo
+    const clave = histNormTxt(p.marcaModelo);
+    let g = porClave[clave];
+    if (!g) { g = porClave[clave] = { nombre: (p.marcaModelo || '').trim(), veces: 0, ultima: p.horaLlegada || 0, foto: null, opciones: [] }; grupos.push(g); }
+    g.veces++;
+    if (!g.foto && p.fotoAntes) g.foto = p.fotoAntes;
+    const cor = cordajeDe(p.cordajeId), corH = p.cordajeIdH ? cordajeDe(p.cordajeIdH) : null;
+    const o = { idV: cor ? cor.id : '', cV: cor ? cor.nombre : '', idH: corH ? corH.id : '', cH: corH ? corH.nombre : '', tV: Number(p.tensionVertical) || 0, tH: Number(p.tensionHorizontal) || 0, pre: !!p.pretensado, f: p.horaLlegada || 0, veces: 1 };
+    const igual = g.opciones.find(x => x.idV === o.idV && x.idH === o.idH && x.cV === o.cV && x.tV === o.tV && x.tH === o.tH && x.pre === o.pre);
+    if (igual) igual.veces++; else if (g.opciones.length < 4) g.opciones.push(o);
+  });
+  return grupos;
+}
+function textoOpcionHist(o) {
+  const kg = x => String(x).replace('.', ',');
+  const cuerda = o.idH || o.cH ? (o.cV || 'Sin especificar') + ' + ' + o.cH : (o.cV || 'Cordaje del cliente / sin elegir');
+  const ten = !o.tV && !o.tH ? '' : (o.tV && o.tH && o.tV !== o.tH ? kg(o.tV) + ' / ' + kg(o.tH) + ' kg' : kg(o.tV || o.tH) + ' kg');
+  return [cuerda, ten, o.pre ? 'pretensado' : ''].filter(Boolean).join(' · ');
+}
+// Lo que se publica para el formulario del cliente (solo clientes con teléfono)
+function historialRaquetasParaPublicar() {
+  return state.clientes.filter(c => c && c.nombre && String(c.telefono || '').replace(/\D/g, '').length >= 9).map(c => ({
+    nombre: String(c.nombre).trim().split(/\s+/)[0], t9: String(c.telefono).replace(/\D/g, '').slice(-9), raquetas: raquetasDeCliente(c.id).slice(0, 8),
+  })).filter(x => x.raquetas.length);
+}
+function galeriaRaquetasCliente(c) {
+  const rs = raquetasDeCliente(c.id);
+  if (!rs.length) return null;
+  const caja = el('div', { class: 'im-hraq', onclick: e => e.stopPropagation() });
+  rs.forEach(r => {
+    caja.appendChild(el('div', { class: 'im-hraq-card' },
+      r.foto ? el('img', { src: r.foto, alt: 'Foto de la raqueta', loading: 'lazy', onclick: () => { if (typeof abrirFotoGrandePublica === 'function') abrirFotoGrandePublica(r.foto); } }) : el('div', { class: 'im-hraq-sin' }, '🏸'),
+      el('div', { class: 'im-hraq-txt' },
+        el('b', {}, r.nombre || 'Raqueta sin nombre'),
+        el('span', {}, (r.veces === 1 ? '1 vez' : r.veces + ' veces') + ' · última ' + fmtFechaTs(r.ultima)),
+        ...r.opciones.map((o, i) => el('small', { class: i ? '' : 'ult' }, (i ? '' : 'Última: ') + textoOpcionHist(o) + (o.veces > 1 ? ' (' + o.veces + ' veces)' : ''))))));
+  });
+  return caja;
+}
+
 function calcularInformeCoste(p) {
   let costeCordajes = 0;
   const detalleCordajes = [];
@@ -11809,6 +11894,8 @@ function viewClientes() {
         const pedidos = pedidosDeCliente(c.id);
         const totalGastado = pedidos.reduce((s, p) => s + (p.precio || 0), 0);
         const totalPendiente = pedidos.filter(p => !p.pagado).reduce((s, p) => s + (p.precio || 0), 0);
+        const galeria = galeriaRaquetasCliente(c);
+        if (galeria) { card.appendChild(el('h4', { style: 'margin:12px 0 6px;' }, '🏸 Sus raquetas')); card.appendChild(galeria); }
         card.appendChild(el('h4', { style: 'margin:12px 0 6px;' }, `Historial (${pedidos.length} raqueta(s)) · Total: ${euros(totalGastado)}${totalPendiente > 0 ? ' · Pendiente: ' + euros(totalPendiente) : ''}`));
         if (!pedidos.length) {
           card.appendChild(el('div', { class: 'sub' }, 'Todavía no ha traído ninguna raqueta.'));
@@ -13791,6 +13878,7 @@ function tryLoadLocal() {
 function saveLocal() {
   try { localStorage.setItem('badmintonTallerState', JSON.stringify(state)); } catch (e) {}
   if (typeof programarSyncNube === 'function') programarSyncNube();
+  if (typeof programarHistorialRaquetas === 'function') programarHistorialRaquetas();
 }
 function mount() { tryLoadLocal(); render(); }
 function irATab(tabId) { activeTab = tabId; render(); }
@@ -13800,7 +13888,7 @@ function pedidoDesdeCorreo(d) {
   clientePreseleccionadoId = id; activeTab = 'nuevo'; saveLocal();
 }
 function movimientoDesdeCorreo(d) { addMovimientoTaller(d); activeTab = 'contabilidad'; saveLocal(); }
-return { render, mount, getState, setState, saveLocal, irATab, addPedido, abrirPantalla: abrirPantallaTaller, irAAlmacen: (sub) => { subTabCatalogo = sub; irA('catalogo'); }, pdfPendientesDeCobro, tituloTab, pedidoDesdeCorreo, movimientoDesdeCorreo };
+return { render, mount, getState, setState, saveLocal, irATab, addPedido, abrirPantalla: abrirPantallaTaller, historialRaquetas: historialRaquetasParaPublicar, irAAlmacen: (sub) => { subTabCatalogo = sub; irA('catalogo'); }, pdfPendientesDeCobro, tituloTab, pedidoDesdeCorreo, movimientoDesdeCorreo };
 })();
 
 </script>
@@ -14558,6 +14646,159 @@ function esVistaFormRaqueta() {
 const TENSIONES_FORM = [8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 13.5, 14];
 let frmRaq = { nombre: '', apellidos: '', telefono: '', raqueta: '', hibrido: false, grupo: '', cordajeId: '', grupoH: '', cordajeIdH: '', tension: null, tensionH: null, comentarios: '', foto: '', pretensado: false, consentimiento: false, web: '' };
 let frmRaqEnviando = false, frmRaqExito = null, frmRaqError = '';
+// ===== HISTORIAL DE RAQUETAS PARA EL CLIENTE =====
+// Cada cliente tiene un documento en «historial_raquetas» cuyo nombre es una huella (SHA-256) de su nombre + teléfono.
+// El formulario solo puede abrir un documento si conoce las dos cosas; no se puede listar la colección.
+function histNorm(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+function histClave(nombre, telefono) {
+  const n = histNorm(nombre).split(' ')[0], t = String(telefono || '').replace(/\D/g, '').slice(-9);
+  if (!n || t.length !== 9 || !window.crypto || !crypto.subtle) return Promise.resolve('');
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode('olimpia-raquetas|' + n + '|' + t))
+    .then(b => Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join(''));
+}
+function histMiniatura(dataUrl) {
+  return new Promise(resolve => {
+    if (!dataUrl || String(dataUrl).indexOf('data:image/') !== 0) { resolve(''); return; }
+    const img = new Image();
+    img.onerror = () => resolve('');
+    img.onload = () => {
+      try {
+        const max = 420, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.72));
+      } catch (e) { resolve(''); }
+    };
+    img.src = dataUrl;
+  });
+}
+function histFirma(raquetas) {
+  let h = 5381; const t = JSON.stringify(raquetas.map(r => [r.nombre, r.veces, r.ultima, r.foto ? r.foto.length + r.foto.slice(-24) : '', r.opciones]));
+  for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+  return String(h) + ':' + t.length;
+}
+let histTimer = null, histPublicando = false, histRepetir = false, histAvisado = false;
+function programarHistorialRaquetas(ms) { clearTimeout(histTimer); histTimer = setTimeout(publicarHistorialRaquetas, ms || 8000); }
+async function publicarHistorialRaquetas() {
+  if (typeof firebaseDb === 'undefined' || !firebaseDb || !firebaseDisponible || !sincronizacionInicialLista) return;
+  if (esVistaPublica() || esOtroClub() || !['admin', 'usuario'].includes(rolActual()) || typeof TallerApp === 'undefined') return;
+  if (histPublicando) { histRepetir = true; return; }
+  histPublicando = true;
+  try {
+    let firmas = {}; try { firmas = JSON.parse(localStorage.getItem('badmintonHistRaquetas') || '{}') || {}; } catch (e) {}
+    const porClave = {};
+    for (const c of TallerApp.historialRaquetas()) {
+      const clave = await histClave(c.nombre, c.t9); if (!clave) continue;
+      if (porClave[clave]) porClave[clave].raquetas = porClave[clave].raquetas.concat(c.raquetas).sort((a, b) => b.ultima - a.ultima).slice(0, 8);
+      else porClave[clave] = { nombre: c.nombre, raquetas: c.raquetas };
+    }
+    const col = firebaseDb.collection('historial_raquetas'); let cambios = false;
+    for (const clave of Object.keys(porClave)) {
+      const d = porClave[clave], firma = histFirma(d.raquetas);
+      if (firmas[clave] === firma) continue;
+      const raquetas = [];
+      for (const r of d.raquetas) raquetas.push({ n: r.nombre, veces: r.veces, ultima: r.ultima, foto: await histMiniatura(r.foto), opciones: r.opciones });
+      await col.doc(clave).set({ v: 1, nombre: d.nombre, raquetas, actualizadoEn: Date.now() });
+      firmas[clave] = firma; cambios = true;
+    }
+    for (const clave of Object.keys(firmas)) if (!porClave[clave]) { await col.doc(clave).delete(); delete firmas[clave]; cambios = true; }
+    if (cambios) try { localStorage.setItem('badmintonHistRaquetas', JSON.stringify(firmas)); } catch (e) {}
+  } catch (e) {
+    if (!histAvisado) { histAvisado = true; console.warn('No se pudo publicar el historial de raquetas (¿falta la regla «historial_raquetas» en Firebase?):', e); }
+  } finally {
+    histPublicando = false;
+    if (histRepetir) { histRepetir = false; programarHistorialRaquetas(); }
+  }
+}
+// --- En el formulario del cliente ---
+let frmHist = { clave: '', estado: '', nombre: '', raquetas: [], sel: -1, aviso: '' }, frmHistTimer = null;
+function frmBuscarHistorial(ya) {
+  clearTimeout(frmHistTimer);
+  frmHistTimer = setTimeout(() => {
+    histClave(frmRaq.nombre, frmRaq.telefono).then(clave => {
+      if (clave === frmHist.clave) return;
+      frmHist = { clave, estado: clave ? 'cargando' : '', nombre: '', raquetas: [], sel: -1, aviso: '' };
+      pintarHistForm();
+      if (!clave || typeof firebaseDb === 'undefined' || !firebaseDb) { frmHist.estado = ''; pintarHistForm(); return; }
+      firebaseDb.collection('historial_raquetas').doc(clave).get().then(d => {
+        if (frmHist.clave !== clave) return;
+        const x = d.exists ? (d.data() || {}) : null;
+        const rs = x && Array.isArray(x.raquetas) ? x.raquetas.filter(r => r && typeof r === 'object') : [];
+        frmHist.estado = rs.length ? 'ok' : 'nuevo'; frmHist.raquetas = rs; frmHist.nombre = x && x.nombre ? String(x.nombre) : '';
+        pintarHistForm();
+      }).catch(() => { if (frmHist.clave === clave) { frmHist.estado = ''; pintarHistForm(); } });
+    });
+  }, ya ? 0 : 600);
+}
+function histOpcionTxt(o) {
+  const kg = x => String(x).replace('.', ',');
+  const cuerda = o.idH || o.cH ? (o.cV || 'Sin especificar') + ' + ' + o.cH : (o.cV || 'Cordaje aconsejado en el taller');
+  const ten = !o.tV && !o.tH ? '' : (o.tV && o.tH && o.tV !== o.tH ? kg(o.tV) + ' / ' + kg(o.tH) + ' kg' : kg(o.tV || o.tH) + ' kg');
+  return [cuerda, ten, o.pre ? 'pretensado' : ''].filter(Boolean).join(' · ');
+}
+function histFechaTxt(ms) { try { return ms ? new Date(ms).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; } catch (e) { return ''; } }
+// Rellena el formulario con una raqueta suya y una de las opciones que ya usó
+function frmUsarHistorial(i, j) {
+  const r = frmHist.raquetas[i]; if (!r) return;
+  const o = (r.opciones || [])[j || 0] || {}, f = frmRaq, lista = cordajesFormRaqueta();
+  const grupoDe = id => id ? lista.find(g => g.colores.some(c => c.id === id)) : null;
+  const gV = grupoDe(o.idV), gH = grupoDe(o.idH), falta = [];
+  f.raqueta = r.n || '';
+  f.hibrido = !!(o.idH || o.cH);
+  f.grupo = gV ? gV.clave : ''; f.cordajeId = gV ? o.idV : '';
+  f.grupoH = f.hibrido && gH ? gH.clave : ''; f.cordajeIdH = f.hibrido && gH ? o.idH : '';
+  if (o.cV && !gV) falta.push(o.cV); if (f.hibrido && o.cH && !gH) falta.push(o.cH);
+  if (!o.cV && !f.hibrido) { f.grupo = 'consejo'; f.cordajeId = ''; }
+  f.tension = o.tV || null; f.tensionH = o.tH || o.tV || null;
+  f.pretensado = !!o.pre;
+  frmHist.sel = i;
+  frmHist.aviso = falta.length ? 'Ahora mismo no nos queda ' + falta.join(' ni ') + ': elige otro cordaje más abajo.' : 'Hemos rellenado el cordaje y la tensión como la última vez. Cámbialo si quieres.';
+  frmRaqError = ''; renderFormRaqueta();
+  const b = document.getElementById('frmHistorial'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' });
+}
+function bloqueHistForm() {
+  const caja = el('div', { id: 'frmHistorial', class: 'tph' });
+  const h = frmHist;
+  if (h.estado === 'cargando') { caja.appendChild(el('div', { class: 'tph-msg' }, 'Buscando tus raquetas…')); return caja; }
+  if (h.estado === 'nuevo') {
+    caja.appendChild(el('div', { class: 'tph-msg tph-nuevo' }, el('b', {}, '✨ Es tu primera raqueta con nosotros'), el('span', {}, 'La damos de alta como nueva. Si le haces una foto, la guardamos en tu historial para la próxima vez.')));
+    return caja;
+  }
+  if (h.estado !== 'ok') { caja.style.display = 'none'; return caja; }
+  caja.appendChild(el('div', { class: 'tph-tit' }, el('b', {}, '👋 Hola de nuevo' + (h.nombre ? ', ' + h.nombre : '')), el('span', {}, h.raquetas.length === 1 ? 'Esta es la raqueta que ya nos has traído. Tócala para repetir.' : 'Estas son las raquetas que ya nos has traído. Toca la que traes hoy.')));
+  h.raquetas.forEach((r, i) => {
+    const ops = Array.isArray(r.opciones) ? r.opciones : [];
+    const card = el('div', { class: 'tph-card' + (h.sel === i ? ' on' : ''), 'data-raqueta': String(i) },
+      el('button', { type: 'button', class: 'tph-cab', onclick: () => frmUsarHistorial(i, 0) },
+        r.foto && String(r.foto).indexOf('data:image/') === 0 ? el('img', { src: r.foto, alt: 'Foto de tu raqueta' }) : el('span', { class: 'tph-sin' }, '🏸'),
+        el('span', { class: 'tph-txt' }, el('b', {}, r.n || 'Raqueta sin nombre'),
+          el('small', {}, (r.veces === 1 ? 'La has traído 1 vez' : 'La has traído ' + r.veces + ' veces') + (r.ultima ? ' · última el ' + histFechaTxt(r.ultima) : ''))),
+        el('i', { class: 'tph-usar' }, h.sel === i ? '✓ Elegida' : 'Es esta')));
+    if (ops.length) {
+      const lst = el('div', { class: 'tph-ops' }, el('span', { class: 'tph-ops-tit' }, ops.length === 1 ? 'Cómo la encordaste' : 'Cómo la has encordado otras veces'));
+      ops.forEach((o, j) => lst.appendChild(el('button', { type: 'button', class: 'tph-op', 'data-opcion': String(j), onclick: () => frmUsarHistorial(i, j) },
+        el('span', {}, histOpcionTxt(o)), el('small', {}, [j === 0 ? 'La última vez' : histFechaTxt(o.f), o.veces > 1 ? o.veces + ' veces' : ''].filter(Boolean).join(' · ')), el('i', {}, 'Repetir'))));
+      card.appendChild(lst);
+    }
+    caja.appendChild(card);
+  });
+  caja.appendChild(el('button', { type: 'button', class: 'tph-nueva' + (h.sel === -2 ? ' on' : ''), id: 'frmHistNueva', onclick: () => {
+    frmRaq.raqueta = ''; frmHist.sel = -2; frmHist.aviso = ''; renderFormRaqueta();
+    const i = document.getElementById('frmRaqueta'); if (i) i.focus();
+  } }, '➕ Traigo otra raqueta (nueva)'));
+  if (h.aviso) caja.appendChild(el('div', { class: 'tph-aviso', role: 'status' }, h.aviso));
+  return caja;
+}
+function pintarHistForm() { const b = document.getElementById('frmHistorial'); if (b) b.replaceWith(bloqueHistForm()); pintarRaquetaNuevaForm(); }
+// Debajo del nombre de la raqueta: si ya la conocemos o es nueva
+function pintarRaquetaNuevaForm() {
+  const e = document.getElementById('frmRaqNueva'); if (!e) return;
+  const t = histNorm(frmRaq.raqueta);
+  if (frmHist.estado !== 'ok' || !t) { e.textContent = ''; e.className = 'tph-raq'; return; }
+  const r = frmHist.raquetas.find(x => { const n = histNorm(x.n); return n && (n === t || (t.length >= 4 && (n.indexOf(t) >= 0 || t.indexOf(n) >= 0))); });
+  e.className = 'tph-raq ' + (r ? 'conocida' : 'nueva');
+  e.textContent = r ? '✅ Ya la conocemos: ' + (r.veces === 1 ? 'la has traído 1 vez.' : 'la has traído ' + r.veces + ' veces.') : '🆕 Raqueta nueva: la añadimos a tu historial.';
+}
 // Cordajes con stock, agrupados por modelo; cada modelo con sus colores disponibles.
 // Separa «modelo» y «color» de un nombre como «Cordaje Topo PA2055 (0,68mm) · ROJO» o «… (0,68mm) Morado».
 const COLORES_NOMBRE = ['blanco','blanca','negro','negra','rojo','roja','rosa','azul','verde','amarillo','amarilla','morado','morada','lila','violeta','naranja','gris','fucsia','turquesa','celeste','marino','dorado','dorada','plata','plateado','granate','burdeos','beige','marron','marrón','lima','fluor','flúor','multicolor','transparente','cian','coral','menta','oro'];
@@ -14653,8 +14894,13 @@ function renderFormRaqueta() {
         campo('Nombre', entrada('nombre', { type: 'text', autocomplete: 'given-name', maxlength: '60', id: 'frmNombre' })),
         campo('Apellidos', entrada('apellidos', { type: 'text', autocomplete: 'family-name', maxlength: '80', id: 'frmApellidos' }))),
       campo('Teléfono', entrada('telefono', { type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: '20', id: 'frmTelefono' }), 'Te avisamos por WhatsApp cuando esté lista.'),
+      bloqueHistForm(),
       campo('Raqueta (marca y modelo)', entrada('raqueta', { type: 'text', maxlength: '80', placeholder: 'Opcional · p. ej. Yonex Astrox 88D', id: 'frmRaqueta' })),
+      el('div', { id: 'frmRaqNueva', class: 'tph-raq', role: 'status' }),
       bloqueFotoFormRaqueta());
+    ['#frmNombre', '#frmTelefono'].forEach(q => { const i = datos.querySelector(q); i.addEventListener('input', () => frmBuscarHistorial()); i.addEventListener('blur', () => frmBuscarHistorial(true)); });
+    datos.querySelector('#frmRaqueta').addEventListener('input', pintarRaquetaNuevaForm);
+    setTimeout(() => { pintarRaquetaNuevaForm(); if (!frmHist.clave) frmBuscarHistorial(true); }, 0);
     // Honeypot invisible contra robots
     const trampa = el('input', { type: 'text', name: 'web', tabindex: '-1', autocomplete: 'off', class: 'tpf-trampa', 'aria-hidden': 'true' });
     trampa.addEventListener('input', () => { f.web = trampa.value; });
@@ -21291,7 +21537,7 @@ function guardarLogoClubAparte() {
   docLogoClub().set({ foto: foto, firma: f }).then(() => { logoClubAparte = { firma: f, foto: foto }; guardandoLogoClub = false; programarSyncNube(); })
     .catch(err => { guardandoLogoClub = false; console.warn('No se pudo guardar el logo del club aparte:', err); });
 }
-function tareasDeArchivo() { try { archivarTorneos(); guardarLogoClubAparte(); } catch (e) { console.warn('Archivo', e); } }
+function tareasDeArchivo() { try { archivarTorneos(); guardarLogoClubAparte(); if (typeof programarHistorialRaquetas === 'function') programarHistorialRaquetas(6000); } catch (e) { console.warn('Archivo', e); } }
 function coleccionCopias() { return docPrincipal().collection('copias'); }
 function hoyISO() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function comprimirTexto(txt) {

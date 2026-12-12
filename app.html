@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap">
 <meta charset="UTF-8">
 <!-- build-id = versión de la app que se ve en la cabecera. Cámbialo en CADA publicación: vAAAAMMDD-nombre -->
-<meta name="build-id" content="v20261212-qr-pantalla">
+<meta name="build-id" content="v20261212-tablet-sin-clave">
 <script>
 // Club activo: ?club=c2 abre el segundo club con SUS datos (en este dispositivo y en la nube van aparte de Olimpia).
 (function(){try{var c=new URLSearchParams(location.search).get('club')||'';if(!/^[a-z0-9]{1,12}$/.test(c))c='';window.CLUB_CTX=c;if(!c)return;
@@ -10772,24 +10772,52 @@ function abrirQRFormRaqueta() {
   }).catch(e => { caja.innerHTML = ''; caja.appendChild(el('div', { class: 'sub' }, 'No se pudo generar el código: ' + e.message + '. Comprueba la conexión y vuelve a probar.')); });
 }
 // Código QR que abre la pantalla de taller: se escanea con la cámara de la tablet
-function enlacePantallaTaller() { return location.origin + location.pathname + '?pantalla=1'; }
+// La tablet entra sin clave con un código secreto que va dentro del QR: solo quien tiene el QR ve la pantalla.
+function tokenPantalla(crear, nuevo) {
+  if (!state.config) return '';
+  if ((crear && !state.config.tokenPantalla) || nuevo) {
+    const b = new Uint8Array(16); crypto.getRandomValues(b);
+    state.config.tokenPantalla = Array.from(b).map(x => x.toString(16).padStart(2, '0')).join('');
+    saveLocal();
+  }
+  return state.config.tokenPantalla || '';
+}
+function enlacePantallaTaller() { return location.origin + location.pathname + '?pantalla=' + tokenPantalla(true); }
 function abrirQRPantallaTaller() {
   const root = document.getElementById('tallerModalRoot'); if (!root) return;
-  const url = enlacePantallaTaller();
-  const caja = el('div', { class: 'im-qr-caja', style: 'text-align:center;min-height:120px;' }, el('div', { class: 'sub' }, 'Generando el código…'));
-  const acciones = el('div', { class: 'row', style: 'margin-top:14px;flex-wrap:wrap;gap:8px;' }, el('button', { class: 'btn btn-ghost', onclick: () => { root.innerHTML = ''; } }, 'Cerrar'));
-  root.innerHTML = '';
-  root.appendChild(el('div', { class: 'modal-bg', onclick: (e) => { if (e.target.classList.contains('modal-bg')) root.innerHTML = ''; } },
-    el('div', { class: 'modal' }, el('h3', {}, '📺 QR para la tablet'),
-      el('div', { class: 'sub', style: 'margin-bottom:10px;' }, 'Abre la cámara de la tablet, apunta a este código y toca el enlace que aparece: se abre la pantalla de taller. La primera vez te pedirá iniciar sesión.'),
-      caja, acciones)));
-  lienzoQR(url, 1024).then(c => {
-    const png = c.toDataURL('image/png');
-    caja.innerHTML = '';
-    caja.appendChild(el('img', { class: 'im-qr-img pt-qr-img', src: png, alt: 'Código QR de la pantalla de taller', style: 'width:min(300px,72vw);height:auto;border-radius:10px;border:1px solid #ddd;background:#fff;' }));
-    caja.appendChild(el('div', { class: 'sub', style: 'margin-top:6px;word-break:break-all;font-size:12px;' }, url));
-    acciones.insertBefore(el('a', { class: 'btn btn-gold', href: png, download: 'qr-pantalla-taller.png', style: 'text-decoration:none;' }, '⬇ Descargar QR'), acciones.firstChild);
-  }).catch(e => { caja.innerHTML = ''; caja.appendChild(el('div', { class: 'sub' }, 'No se pudo generar el código: ' + e.message + '. Comprueba la conexión y vuelve a probar.')); });
+  const pintar = () => {
+    const url = enlacePantallaTaller();
+    if (typeof programarPantallaPublica === 'function') programarPantallaPublica(0);
+    const caja = el('div', { class: 'im-qr-caja', style: 'text-align:center;min-height:120px;' }, el('div', { class: 'sub' }, 'Generando el código…'));
+    const estado = el('div', { class: 'sub pt-qr-estado', style: 'margin-top:8px;font-weight:700;' });
+    const acciones = el('div', { class: 'row', style: 'margin-top:14px;flex-wrap:wrap;gap:8px;' },
+      el('button', { class: 'btn btn-ghost pt-qr-cambiar', type: 'button', onclick: () => {
+        if (!confirm('Se creará un código nuevo y el QR anterior dejará de funcionar. ¿Seguir?')) return;
+        const viejo = tokenPantalla(false); tokenPantalla(false, true);
+        if (typeof borrarPantallaPublica === 'function') borrarPantallaPublica(viejo);
+        pintar();
+      } }, '🔄 Cambiar código'),
+      el('button', { class: 'btn btn-ghost', onclick: () => { root.innerHTML = ''; } }, 'Cerrar'));
+    root.innerHTML = '';
+    root.appendChild(el('div', { class: 'modal-bg', onclick: (e) => { if (e.target.classList.contains('modal-bg')) root.innerHTML = ''; } },
+      el('div', { class: 'modal' }, el('h3', {}, '📺 QR para la tablet'),
+        el('div', { class: 'sub', style: 'margin-bottom:10px;' }, 'Abre la cámara de la tablet, apunta a este código y toca el enlace: se abre la pantalla de taller, sin usuario ni clave. Quien tenga este QR puede ver la raqueta en curso; si llega a otras manos, pulsa «Cambiar código».'),
+        caja, estado, acciones)));
+    lienzoQR(url, 1024).then(c => {
+      const png = c.toDataURL('image/png');
+      caja.innerHTML = '';
+      caja.appendChild(el('img', { class: 'im-qr-img pt-qr-img', src: png, alt: 'Código QR de la pantalla de taller', style: 'width:min(300px,72vw);height:auto;border-radius:10px;border:1px solid #ddd;background:#fff;' }));
+      acciones.insertBefore(el('a', { class: 'btn btn-gold', href: png, download: 'qr-pantalla-taller.png', style: 'text-decoration:none;' }, '⬇ Descargar QR'), acciones.firstChild);
+    }).catch(e => { caja.innerHTML = ''; caja.appendChild(el('div', { class: 'sub' }, 'No se pudo generar el código: ' + e.message + '. Comprueba la conexión y vuelve a probar.')); });
+    let n = 0; const mirar = () => {
+      if (!estado.isConnected) return;
+      const e = window.__pantallaPublicaEstado || '';
+      estado.textContent = e === 'ok' ? '✅ Pantalla activada: ya se puede leer con la tablet.' : e === 'regla' ? '⚠️ Falta la regla «historial_raquetas» en Firebase: sin ella la tablet no puede leer la pantalla.' : e === 'error' ? '⚠️ No se pudo activar. Comprueba la conexión.' : 'Activando la pantalla…';
+      estado.style.color = e === 'ok' ? '#14713A' : e ? '#B42318' : '';
+      if (++n < 40) setTimeout(mirar, 500);
+    }; mirar();
+  };
+  pintar();
 }
 // ===== AVISOS DEL TALLER: stock bajo, raquetas sin recoger y sin pagar =====
 function avisosTaller() {
@@ -10879,54 +10907,65 @@ function panelEstadisticasTaller() {
 // Se actualiza sola: al pulsar «Empezar» en cualquier dispositivo, la tablet lo muestra.
 let pantallaTallerTimer = null, pantallaTallerFirma = '', pantallaFotoPedida = {};
 function ptKg(n) { return String(n).replace('.', ','); }
-function pantallaTallerDatos() {
+// Todo lo que enseña la pantalla, como datos sueltos: sirve igual para pintarla aquí que para mandarla a la tablet sin sesión
+let pantallaRemota = null;
+function pantallaTallerPlano() {
   const cola = pedidosEnCola();
   const enCurso = cola.filter(x => x.estado === 'en_proceso').sort((a, b) => (b.horaInicio || 0) - (a.horaInicio || 0));
-  return { p: enCurso[0] || null, otras: enCurso.length - 1, siguiente: cola.find(x => x.estado === 'pendiente') || null, enCola: cola.filter(x => x.estado === 'pendiente').length };
+  const p = enCurso[0] || null, s = cola.find(x => x.estado === 'pendiente') || null, cliS = s ? clienteDe(s.clienteId) : null;
+  const d = { taller: state.config.nombreTaller || 'IDERMAY CANTABRIA', enCola: cola.filter(x => x.estado === 'pendiente').length, otras: Math.max(0, enCurso.length - 1), p: null,
+    sig: s ? { raqueta: s.marcaModelo || 'Raqueta sin especificar', linea: (cliS ? cliS.nombre + ' · ' : '') + nombreCordajeDe(s) + ' · ' + fmtTension(s) } : null };
+  if (!p) return d;
+  const cli = clienteDe(p.clienteId), cor = cordajeDe(p.cordajeId), corH = p.cordajeIdH ? cordajeDe(p.cordajeIdH) : null;
+  const v = p.tensionVertical || 0, h = p.tensionHorizontal || 0, filas = [];
+  const fila = (etq, nombre, kg, metros) => filas.push({ etq, nombre, kg: kg || 0, metros: metros || 0 });
+  if (corH) { fila('VERTICALES', cor ? cor.nombre : 'Sin especificar', v || h, p.cantidadCordaje); fila('HORIZONTALES', corH.nombre, h || v, p.cantidadCordajeH); }
+  else {
+    const nombre = cor ? cor.nombre : 'Lo trae el cliente / sin elegir';
+    if (v && h && v !== h) { fila('VERTICALES', nombre, v, p.cantidadCordaje); fila('HORIZONTALES', nombre, h, 0); }
+    else fila('CORDAJE', nombre, v || h, p.cantidadCordaje);
+  }
+  const chips = [];
+  if (p.pretensado) chips.push(['⚡ PRETENSADO', 'fuerte']);
+  if (corH) chips.push(['HÍBRIDO', '']);
+  if (!cor && !corH) chips.push(['CORDAJE DEL CLIENTE', '']);
+  if (p.garantia) chips.push(['🛡️ GARANTÍA', '']);
+  ((p.articulosAdicionales) || []).filter(i => i && i.cantidad > 0).forEach(i => chips.push(['➕ ' + i.cantidad + ' × ' + (i.nombre || 'Artículo'), '']));
+  d.p = { id: p.id, raqueta: p.marcaModelo || 'Raqueta sin especificar', cliente: cli ? cli.nombre : 'Cliente sin nombre', filas, chips, notas: p.notas || '',
+    horaInicio: p.horaInicio || 0, estimada: horaEstimadaPara(p.id) || 0, foto: p.fotoAntes || '', tieneFoto: !!(p.fotoAntes || p.tieneFotoAntes) };
+  return d;
 }
-function pantallaTallerPedirFoto(p) {
-  if (!p || p.fotoAntes || !p.tieneFotoAntes || !window.traerFotoPedidoDeNube) return;
+function pantallaTallerDatos() { return pantallaRemota || pantallaTallerPlano(); }
+function pantallaTallerPedirFoto(id) {
+  if (pantallaRemota || !window.traerFotoPedidoDeNube) return;
+  const p = state.pedidos.find(q => q.id === id);
+  if (!p || p.fotoAntes || !p.tieneFotoAntes) return;
   const n = pantallaFotoPedida[p.id] || 0; if (n >= 6 || (n && Date.now() - pantallaFotoPedida['t' + p.id] < 5000)) return;
   pantallaFotoPedida[p.id] = n + 1; pantallaFotoPedida['t' + p.id] = Date.now();
-  window.traerFotoPedidoDeNube(p.id).then(f => { if (f && f.fotoAntes) { const x = state.pedidos.find(q => q.id === p.id); if (x) { x.fotoAntes = f.fotoAntes; pantallaTallerFirma = ''; } } }).catch(() => {});
+  window.traerFotoPedidoDeNube(p.id).then(f => { if (f && f.fotoAntes) { const x = state.pedidos.find(q => q.id === p.id); if (x) { x.fotoAntes = f.fotoAntes; pantallaTallerFirma = ''; if (typeof programarPantallaPublica === 'function') programarPantallaPublica(); } } }).catch(() => {});
 }
 function pintarPantallaTaller() {
   const root = document.getElementById('pantallaTaller'); if (!root) return;
   const d = pantallaTallerDatos(), p = d.p;
   const cuerpo = root.querySelector('.pt-cuerpo'); cuerpo.innerHTML = '';
+  const nt = root.querySelector('.pt-cab-t span'); if (nt && d.taller) nt.textContent = d.taller;
   root.classList.toggle('pt-vacia', !p);
   if (!p) {
-    const s = d.siguiente, cli = s ? clienteDe(s.clienteId) : null;
+    const s = d.sig;
     cuerpo.appendChild(el('div', { class: 'pt-nada' },
-      el('div', { class: 'pt-nada-t' }, 'Ninguna raqueta en curso'),
-      el('div', { class: 'pt-nada-s' }, d.enCola ? (d.enCola === 1 ? '1 raqueta esperando en la cola' : d.enCola + ' raquetas esperando en la cola') : 'La cola está vacía'),
-      s ? el('div', { class: 'pt-sig' }, el('span', {}, 'SIGUIENTE'), el('b', {}, s.marcaModelo || 'Raqueta sin especificar'),
-        el('i', {}, (cli ? cli.nombre + ' · ' : '') + nombreCordajeDe(s) + ' · ' + fmtTension(s))) : null));
+      el('div', { class: 'pt-nada-t' }, d.mensaje || 'Ninguna raqueta en curso'),
+      el('div', { class: 'pt-nada-s' }, d.mensaje ? (d.detalle || '') : d.enCola ? (d.enCola === 1 ? '1 raqueta esperando en la cola' : d.enCola + ' raquetas esperando en la cola') : 'La cola está vacía'),
+      s ? el('div', { class: 'pt-sig' }, el('span', {}, 'SIGUIENTE'), el('b', {}, s.raqueta), el('i', {}, s.linea)) : null));
     return;
   }
-  pantallaTallerPedirFoto(p);
-  const cli = clienteDe(p.clienteId), cor = cordajeDe(p.cordajeId), corH = p.cordajeIdH ? cordajeDe(p.cordajeIdH) : null;
-  const v = p.tensionVertical, h = p.tensionHorizontal;
-  const fila = (etq, nombre, kg, metros) => el('div', { class: 'pt-cuerda' },
-    el('div', { class: 'pt-cuerda-n' }, el('span', {}, etq), el('b', {}, nombre), metros ? el('i', {}, ptKg(metros) + ' m') : null),
-    el('div', { class: 'pt-kg' }, el('b', {}, kg ? ptKg(kg) : '—'), el('span', {}, 'kg')));
+  pantallaTallerPedirFoto(p.id);
   const cuerdas = el('div', { class: 'pt-cuerdas' });
-  if (corH) {
-    cuerdas.appendChild(fila('VERTICALES', cor ? cor.nombre : 'Sin especificar', v || h, p.cantidadCordaje));
-    cuerdas.appendChild(fila('HORIZONTALES', corH.nombre, h || v, p.cantidadCordajeH));
-  } else {
-    const nombre = cor ? cor.nombre : 'Lo trae el cliente / sin elegir';
-    if (v && h && v !== h) { cuerdas.appendChild(fila('VERTICALES', nombre, v, p.cantidadCordaje)); cuerdas.appendChild(fila('HORIZONTALES', nombre, h, null)); }
-    else cuerdas.appendChild(fila('CORDAJE', nombre, v || h, p.cantidadCordaje));
-  }
+  (p.filas || []).forEach(f => cuerdas.appendChild(el('div', { class: 'pt-cuerda' },
+    el('div', { class: 'pt-cuerda-n' }, el('span', {}, f.etq), el('b', {}, f.nombre), f.metros ? el('i', {}, ptKg(f.metros) + ' m') : null),
+    el('div', { class: 'pt-kg' }, el('b', {}, f.kg ? ptKg(f.kg) : '—'), el('span', {}, 'kg')))));
   const chips = el('div', { class: 'pt-chips' });
-  const chip = (t, cls) => chips.appendChild(el('span', { class: 'pt-chip' + (cls ? ' ' + cls : '') }, t));
-  if (p.pretensado) chip('⚡ PRETENSADO', 'fuerte');
-  if (corH) chip('HÍBRIDO');
-  if (!cor && !corH) chip('CORDAJE DEL CLIENTE');
-  if (p.garantia) chip('🛡️ GARANTÍA');
-  ((p.articulosAdicionales) || []).filter(i => i && i.cantidad > 0).forEach(i => chip('➕ ' + i.cantidad + ' × ' + (i.nombre || 'Artículo')));
-  const estimada = horaEstimadaPara(p.id);
+  (p.chips || []).forEach(c => chips.appendChild(el('span', { class: 'pt-chip' + (c[1] ? ' ' + c[1] : '') }, c[0])));
+  const estimada = p.estimada;
   const llevas = el('b', { class: 'pt-llevas' }, '0:00'), resta = el('b', { class: 'pt-resta' }, '—'), restaEt = el('span', { class: 'pt-resta-et' }, 'te quedan'), barraIn = el('i');
   const crono = el('div', { class: 'pt-crono' },
     el('div', { class: 'pt-t' }, llevas, el('span', {}, 'llevas')),
@@ -10935,7 +10974,7 @@ function pintarPantallaTaller() {
     el('div', { class: 'pt-barra' }, barraIn));
   crono.__pinta = () => {
     const ahora = Date.now(), ini = p.horaInicio || ahora;
-    llevas.textContent = fmtCrono(ahora - ini);
+    llevas.textContent = fmtCrono(Math.max(0, ahora - ini));
     if (estimada) {
       const falta = estimada - ahora, tarde = falta < 0;
       resta.textContent = (tarde ? '+' : '') + fmtCrono(Math.abs(falta)); restaEt.textContent = tarde ? 'de más' : 'te quedan';
@@ -10944,10 +10983,10 @@ function pintarPantallaTaller() {
     }
   };
   crono.__pinta();
-  cuerpo.appendChild(el('div', { class: 'pt-foto' }, p.fotoAntes ? el('img', { src: p.fotoAntes, alt: 'Foto de la raqueta' }) : el('div', { class: 'pt-sinfoto' }, '🏸', el('span', {}, p.tieneFotoAntes ? 'Cargando la foto…' : 'Sin foto'))));
+  cuerpo.appendChild(el('div', { class: 'pt-foto' }, p.foto ? el('img', { src: p.foto, alt: 'Foto de la raqueta' }) : el('div', { class: 'pt-sinfoto' }, '🏸', el('span', {}, p.tieneFoto ? 'Cargando la foto…' : 'Sin foto'))));
   cuerpo.appendChild(el('div', { class: 'pt-info' },
-    el('div', { class: 'pt-raqueta' }, p.marcaModelo || 'Raqueta sin especificar'),
-    el('div', { class: 'pt-cliente' }, '👤 ' + (cli ? cli.nombre : 'Cliente sin nombre')),
+    el('div', { class: 'pt-raqueta' }, p.raqueta),
+    el('div', { class: 'pt-cliente' }, '👤 ' + p.cliente),
     cuerdas,
     chips.childNodes.length ? chips : null,
     p.notas ? el('div', { class: 'pt-notas' }, el('span', {}, 'NOTAS'), p.notas) : null,
@@ -10965,10 +11004,9 @@ function pantallaTallerLatido() {
   const root = document.getElementById('pantallaTaller');
   if (!root) { clearInterval(pantallaTallerTimer); pantallaTallerTimer = null; return; }
   const d = pantallaTallerDatos(), p = d.p;
-  const firma = JSON.stringify(p ? [p.id, p.marcaModelo, p.clienteId, p.cordajeId, p.cordajeIdH, p.tensionVertical, p.tensionHorizontal, p.pretensado, p.garantia, p.notas, p.horaInicio, p.cantidadCordaje, p.cantidadCordajeH, textoExtras(p), !!p.fotoAntes, horaEstimadaPara(p.id), d.otras]
-    : ['nada', d.enCola, d.siguiente && d.siguiente.id, d.siguiente && d.siguiente.marcaModelo]);
+  const firma = JSON.stringify(d, (k, v) => k === 'foto' ? String(v || '').length : v);
   if (firma !== pantallaTallerFirma) { pantallaTallerFirma = firma; pintarPantallaTaller(); }
-  else { const c = root.querySelector('.pt-crono'); if (c && c.__pinta) c.__pinta(); if (p) pantallaTallerPedirFoto(p); }
+  else { const c = root.querySelector('.pt-crono'); if (c && c.__pinta) c.__pinta(); if (p) pantallaTallerPedirFoto(p.id); }
   const r = root.querySelector('.pt-reloj'); if (r) r.textContent = fmtHora(Date.now());
 }
 function cerrarPantallaTaller() {
@@ -10977,8 +11015,9 @@ function cerrarPantallaTaller() {
   try { if (window.__ptWake) { window.__ptWake.release(); window.__ptWake = null; } } catch (e) {}
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
 }
-function abrirPantallaTaller() {
+function abrirPantallaTaller(fija) {
   if (document.getElementById('pantallaTaller')) return;
+  fija = fija === true;
   const despierta = () => { try { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(w => { window.__ptWake = w; }).catch(() => {}); } catch (e) {} };
   const completa = () => { try { const r = document.getElementById('pantallaTaller'); if (document.fullscreenElement) document.exitFullscreen(); else if (r && r.requestFullscreen) r.requestFullscreen().catch(() => {}); } catch (e) {} };
   const root = el('div', { id: 'pantallaTaller', class: 'pt' },
@@ -10986,7 +11025,7 @@ function abrirPantallaTaller() {
       el('div', { class: 'pt-cab-t' }, el('b', {}, 'EN EL BANCO'), el('span', {}, state.config.nombreTaller || 'IDERMAY CANTABRIA')),
       el('div', { class: 'pt-reloj' }, fmtHora(Date.now())),
       el('button', { type: 'button', class: 'pt-btn pt-completa', title: 'Pantalla completa', onclick: completa }, '⛶'),
-      el('button', { type: 'button', class: 'pt-btn pt-cerrar', title: 'Cerrar', onclick: cerrarPantallaTaller }, '✕')),
+      fija ? null : el('button', { type: 'button', class: 'pt-btn pt-cerrar', title: 'Cerrar', onclick: cerrarPantallaTaller }, '✕')),
     el('div', { class: 'pt-cuerpo' }));
   document.body.appendChild(root);
   if (!window.__ptResize) { window.__ptResize = true; window.addEventListener('resize', () => { pantallaTallerFirma = ''; }); }
@@ -13901,6 +13940,7 @@ function saveLocal() {
   try { localStorage.setItem('badmintonTallerState', JSON.stringify(state)); } catch (e) {}
   if (typeof programarSyncNube === 'function') programarSyncNube();
   if (typeof programarHistorialRaquetas === 'function') programarHistorialRaquetas();
+  if (typeof programarPantallaPublica === 'function') programarPantallaPublica();
 }
 function mount() { tryLoadLocal(); render(); }
 function irATab(tabId) { activeTab = tabId; render(); }
@@ -13910,7 +13950,7 @@ function pedidoDesdeCorreo(d) {
   clientePreseleccionadoId = id; activeTab = 'nuevo'; saveLocal();
 }
 function movimientoDesdeCorreo(d) { addMovimientoTaller(d); activeTab = 'contabilidad'; saveLocal(); }
-return { render, mount, getState, setState, saveLocal, irATab, addPedido, abrirPantalla: abrirPantallaTaller, historialRaquetas: historialRaquetasParaPublicar, irAAlmacen: (sub) => { subTabCatalogo = sub; irA('catalogo'); }, pdfPendientesDeCobro, tituloTab, pedidoDesdeCorreo, movimientoDesdeCorreo };
+return { render, mount, getState, setState, saveLocal, irATab, addPedido, abrirPantalla: abrirPantallaTaller, pantallaPlano: pantallaTallerPlano, tokenPantalla, pantallaRemota: d => { pantallaRemota = d; pantallaTallerFirma = ''; }, historialRaquetas: historialRaquetasParaPublicar, irAAlmacen: (sub) => { subTabCatalogo = sub; irA('catalogo'); }, pdfPendientesDeCobro, tituloTab, pedidoDesdeCorreo, movimientoDesdeCorreo };
 })();
 
 </script>
@@ -14522,7 +14562,7 @@ function esVistaTiendaOnline() {
   try { return new URLSearchParams(location.search).get('tiendaonline') === '1'; } catch (e) { return false; }
 }
 function esVistaPublica() {
-  try { return new URLSearchParams(location.search).get('publico') === '1' || esVistaPublicaTaller() || esVistaTiendaOnline() || esVistaFormRaqueta(); } catch (e) { return false; }
+  try { return new URLSearchParams(location.search).get('publico') === '1' || esVistaPublicaTaller() || esVistaTiendaOnline() || esVistaFormRaqueta() || esVistaPantallaPublica(); } catch (e) { return false; }
 }
 function fmtHoraShell(ts) {
   if (!ts) return '—';
@@ -14698,6 +14738,70 @@ function histFirma(raquetas) {
   let h = 5381; const t = JSON.stringify(raquetas.map(r => [r.nombre, r.veces, r.ultima, r.foto ? r.foto.length + r.foto.slice(-24) : '', r.opciones]));
   for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
   return String(h) + ':' + t.length;
+}
+// ===== PANTALLA DE TALLER SIN SESIÓN (tablet) =====
+// Los dispositivos con sesión publican la raqueta en curso en «historial_raquetas/pantalla_<código secreto>».
+// La tablet abre app.html?pantalla=<código> y solo lee ese documento: no ve nada más de la app.
+function tokenPantallaUrl() { try { const t = new URLSearchParams(location.search).get('pantalla') || ''; return /^[0-9a-f]{32}$/.test(t) ? t : ''; } catch (e) { return ''; } }
+function esVistaPantallaPublica() { return !!tokenPantallaUrl(); }
+let pantPubTimer = null, pantPubFirma = '', pantPubOcupado = false, pantPubFoto = { clave: '', mini: '' };
+function programarPantallaPublica(ms) { clearTimeout(pantPubTimer); pantPubTimer = setTimeout(publicarPantallaTaller, ms === undefined ? 500 : ms); }
+function fotoPantallaReducida(dataUrl) {
+  return new Promise(resolve => {
+    if (!dataUrl || String(dataUrl).indexOf('data:image/') !== 0) { resolve(''); return; }
+    const img = new Image(); img.onerror = () => resolve('');
+    img.onload = () => { try {
+      const k = Math.min(1, 1100 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const x = c.getContext('2d'); x.fillStyle = '#0B2545'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', 0.8));
+    } catch (e) { resolve(''); } };
+    img.src = dataUrl;
+  });
+}
+async function publicarPantallaTaller() {
+  if (typeof firebaseDb === 'undefined' || !firebaseDb || !firebaseDisponible || !sincronizacionInicialLista) return;
+  if (esVistaPublica() || esOtroClub() || !['admin', 'usuario'].includes(rolActual()) || typeof TallerApp === 'undefined') return;
+  const token = TallerApp.tokenPantalla(false); if (!token) return;
+  if (pantPubOcupado) { programarPantallaPublica(1500); return; }
+  const d = TallerApp.pantallaPlano();
+  if (d.p && d.p.estimada) d.p.estimada = Math.round(d.p.estimada / 60000) * 60000;
+  const firma = token + JSON.stringify(d, (k, v) => k === 'foto' ? String(v || '').length : v);
+  if (firma === pantPubFirma) return;
+  pantPubOcupado = true;
+  try {
+    if (d.p && d.p.foto) {
+      const clave = d.p.id + ':' + d.p.foto.length;
+      if (pantPubFoto.clave !== clave) pantPubFoto = { clave, mini: await fotoPantallaReducida(d.p.foto) };
+      d.p.foto = pantPubFoto.mini;
+    }
+    await firebaseDb.collection('historial_raquetas').doc('pantalla_' + token).set({ v: 1, datos: JSON.parse(JSON.stringify(d)), actualizadoEn: Date.now() });
+    pantPubFirma = firma; window.__pantallaPublicaEstado = 'ok';
+  } catch (e) {
+    window.__pantallaPublicaEstado = /permission/.test(String((e && (e.code || e.message)) || '')) ? 'regla' : 'error';
+    console.warn('No se pudo publicar la pantalla de taller:', e);
+  } finally { pantPubOcupado = false; }
+}
+function borrarPantallaPublica(token) { if (token && typeof firebaseDb !== 'undefined' && firebaseDb) firebaseDb.collection('historial_raquetas').doc('pantalla_' + token).delete().catch(() => {}); pantPubFirma = ''; }
+setInterval(() => { if (typeof sincronizacionInicialLista !== 'undefined' && sincronizacionInicialLista) publicarPantallaTaller(); }, 15000);
+// En la tablet: sin sesión, solo escucha su documento
+function renderPantallaPublica() {
+  const token = tokenPantallaUrl();
+  const aviso = (mensaje, detalle) => TallerApp.pantallaRemota({ taller: 'IDERMAY CANTABRIA', enCola: 0, otras: 0, p: null, sig: null, mensaje, detalle });
+  aviso('Conectando…', '');
+  TallerApp.abrirPantalla(true);
+  const escuchar = () => {
+    if (typeof firebaseDb === 'undefined' || !firebaseDb) { aviso('Sin conexión', 'Comprueba el wifi de la tablet. Se reintenta solo.'); setTimeout(escuchar, 5000); return; }
+    firebaseDb.collection('historial_raquetas').doc('pantalla_' + token).onSnapshot(snap => {
+      const x = snap.exists ? (snap.data() || {}).datos : null;
+      if (x && typeof x === 'object') TallerApp.pantallaRemota(x);
+      else aviso('Este código ya no vale', 'Abre la app, entra en Taller → Cola → «QR para la tablet» y vuelve a leer el código.');
+    }, err => {
+      if (/permission/.test(String((err && (err.code || err.message)) || ''))) aviso('Falta activar la pantalla', 'Hay que añadir la regla «historial_raquetas» en Firebase.');
+      else { aviso('Sin conexión', 'Comprueba el wifi de la tablet. Se reintenta solo.'); setTimeout(escuchar, 5000); }
+    });
+  };
+  escuchar();
 }
 let histTimer = null, histPublicando = false, histRepetir = false, histAvisado = false;
 function programarHistorialRaquetas(ms) { clearTimeout(histTimer); histTimer = setTimeout(publicarHistorialRaquetas, ms || 8000); }
@@ -21765,6 +21869,7 @@ function usuarioOcupadoEnPantalla() {
 }
 function refrescarPantallaActual() {
   const y = window.scrollY;
+  if (typeof programarPantallaPublica === 'function') programarPantallaPublica();
   try {
     if (currentSection === 'home') renderHome();
     else if (currentSection === 'clubgestion') showClubGestionTab(clubGestionTab);
@@ -23799,6 +23904,7 @@ function paginaPublicaActual() {
 }
 function arrancarAppLocal() {
   try { if (new URLSearchParams(location.search).get('pantalla') === '1') window.__abrirPantallaTaller = true; } catch (e) {}
+  if (esVistaPantallaPublica()) { if (!document.getElementById('pantallaTaller')) renderPantallaPublica(); return; }
   if (esVistaPublica() && typeof firebaseDb !== 'undefined' && firebaseDb) medirVisita(firebaseDb, paginaPublicaActual());
   if (esVistaTiendaOnline()) {
     renderTiendaOnline();
@@ -24134,7 +24240,7 @@ function arranqueLegado() {
     if (esVistaPublica()) {
       let timerVistaPublica = null;
       refDatos.onSnapshot(snap => {
-        if (!snap.exists) return;
+        if (!snap.exists || esVistaPantallaPublica()) return;
         try { analyticsConPermiso(((snap.data() || {}).web || {}).gaId); } catch (e) {}
         clearTimeout(timerVistaPublica);
         const intentarActualizar = () => {

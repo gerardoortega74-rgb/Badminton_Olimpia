@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap">
 <meta charset="UTF-8">
 <!-- build-id = versión de la app que se ve en la cabecera. Cámbialo en CADA publicación: vAAAAMMDD-nombre -->
-<meta name="build-id" content="v20261219-descuentos">
+<meta name="build-id" content="v20261219-caja-accesorios">
 <script>
 // Club activo: ?club=c2 abre el segundo club con SUS datos (en este dispositivo y en la nube van aparte de Olimpia).
 (function(){try{var c=new URLSearchParams(location.search).get('club')||'';if(!/^[a-z0-9]{1,12}$/.test(c))c='';window.CLUB_CTX=c;if(!c)return;
@@ -13700,12 +13700,15 @@ function datosCajaDia(dia) {
     const ts = p.fechaPago || p.fechaEntrega || p.horaFin || p.horaLlegada;
     if (!ts || diaLocal(ts) !== dia) return;
     const cli = clienteDe(p.clienteId);
-    filas.push({ clase: 'encordado', tipo: 'ingreso', importe: p.precio || 0, forma: formaNorm(p.formaPago), hora: ts, txt: (p.marcaModelo || 'Raqueta') + (cli ? ' · ' + cli.nombre : '') });
+    filas.push({ clase: 'encordado', tipo: 'ingreso', importe: p.precio || 0, forma: formaNorm(p.formaPago), hora: ts, txt: (p.marcaModelo || 'Raqueta') + (cli ? ' · ' + cli.nombre : '') + (textoExtras(p) ? ' (+ ' + textoExtras(p) + ')' : ''), pedido: p });
   });
   const ing = filas.filter(f => f.tipo === 'ingreso'), gas = filas.filter(f => f.tipo === 'gasto');
   const sum = a => Math.round(a.reduce((s, f) => s + (f.importe || 0), 0) * 100) / 100;
   const porForma = {}; ing.forEach(f => { porForma[f.forma] = (porForma[f.forma] || 0) + (f.importe || 0); });
   const articulos = {}; ing.filter(f => f.venta).forEach(f => (f.venta.lineas || []).forEach(l => { const k = l.nombre || '—'; articulos[k] = articulos[k] || { n: 0, e: 0 }; articulos[k].n += l.cantidad || 0; articulos[k].e += (l.cantidad || 0) * (l.precio || 0); }));
+  // Accesorios que se han llevado con una raqueta (grip, cinta protectora…), también los regalados a 0 € y los de garantía
+  const conRaqueta = ing.filter(f => f.pedido).map(f => f.pedido).concat(state.pedidos.filter(p => p.garantia && (p.estado === 'terminado' || p.estado === 'entregado') && diaLocal(p.fechaEntrega || p.horaFin || 0) === dia));
+  conRaqueta.forEach(p => (p.articulosAdicionales || []).filter(i => i && i.cantidad > 0).forEach(i => { const k = i.nombre || 'Artículo'; articulos[k] = articulos[k] || { n: 0, e: 0 }; articulos[k].n += i.cantidad; articulos[k].e += p.garantia ? 0 : i.cantidad * (i.precioUnitario || 0); articulos[k].raq = (articulos[k].raq || 0) + i.cantidad; }));
   const enDia = (ts) => ts && diaLocal(ts) === dia;
   return {
     filas, ingresos: sum(ing), gastos: sum(gas), porForma,
@@ -13790,7 +13793,7 @@ function viewCajaDia() {
   panel.appendChild(lista);
   if (d.articulos.length) {
     panel.appendChild(el('div', { class: 'vis-tit', style: 'margin-top:14px;' }, 'Artículos vendidos'));
-    panel.appendChild(el('div', { class: 'im-caja-lista' }, ...d.articulos.map(([n, x]) => el('div', { class: 'im-caja-fila' }, el('span', { class: 'im-caja-h' }, x.n + ' ×'), el('span', { class: 'im-caja-t' }, n), el('span', { class: 'im-caja-f' }), el('b', {}, euros(x.e))))));
+    panel.appendChild(el('div', { class: 'im-caja-lista' }, ...d.articulos.map(([n, x]) => el('div', { class: 'im-caja-fila' }, el('span', { class: 'im-caja-h' }, x.n + ' ×'), el('span', { class: 'im-caja-t' }, n), el('span', { class: 'im-caja-f' }, x.raq ? (x.raq === x.n ? 'con raqueta' : x.raq + ' con raqueta') : ''), el('b', {}, euros(x.e))))));
   }
   // Compartir / imprimir
   panel.appendChild(el('div', { class: 'toolbar', style: 'margin-top:14px;' },

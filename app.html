@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap">
 <meta charset="UTF-8">
 <!-- build-id = versión de la app que se ve en la cabecera. Cámbialo en CADA publicación: vAAAAMMDD-nombre -->
-<meta name="build-id" content="v20261212-precio-ticket">
+<meta name="build-id" content="v20261219-encurso-foto">
 <script>
 // Club activo: ?club=c2 abre el segundo club con SUS datos (en este dispositivo y en la nube van aparte de Olimpia).
 (function(){try{var c=new URLSearchParams(location.search).get('club')||'';if(!/^[a-z0-9]{1,12}$/.test(c))c='';window.CLUB_CTX=c;if(!c)return;
@@ -1394,6 +1394,11 @@ body.im-taller .im-crono-barra{flex-basis:100%;height:8px;border-radius:4px;back
 body.im-taller .im-crono-barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3dd6c3,#7CFFB2);transition:width 1s linear;}
 body.im-taller .im-crono-barra.tarde i{background:linear-gradient(90deg,#ff9a3d,#e0162b);}
 body.im-taller .im-raqueta.en-curso .im-acc{grid-column:1;}
+/* La tarjeta en curso va en una sola columna: con foto, la rejilla abría una segunda columna y el texto se montaba */
+body.im-taller .im-raqueta.en-curso{display:flex !important;flex-direction:column;align-items:stretch;gap:6px;}
+body.im-taller .im-raqueta.en-curso img.im-foto{align-self:flex-start;max-width:min(220px,60%);}
+body.im-taller .im-raqueta.en-curso .im-crono > div:not(.im-crono-barra){flex:1 1 120px;min-width:0;}
+body.im-taller .im-raqueta.en-curso .im-crono b{font-size:clamp(32px,10vw,44px);}
 body.im-taller .im-raqueta.en-curso .btn-gold{background:var(--im-red);color:#fff;font-size:15px;padding:12px 20px;}
 body.im-taller .im-raqueta.en-curso .im-mas>summary{color:#DCE5F1;}
 body.im-taller .im-raqueta.en-curso .im-estado{background:rgba(255,255,255,.14);color:#fff;}

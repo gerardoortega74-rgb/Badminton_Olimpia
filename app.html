@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap">
 <meta charset="UTF-8">
 <!-- build-id = versión de la app que se ve en la cabecera. Cámbialo en CADA publicación: vAAAAMMDD-nombre -->
-<meta name="build-id" content="v20261219-encurso-foto">
+<meta name="build-id" content="v20261219-descuentos">
 <script>
 // Club activo: ?club=c2 abre el segundo club con SUS datos (en este dispositivo y en la nube van aparte de Olimpia).
 (function(){try{var c=new URLSearchParams(location.search).get('club')||'';if(!/^[a-z0-9]{1,12}$/.test(c))c='';window.CLUB_CTX=c;if(!c)return;
@@ -162,6 +162,17 @@ P.getItem=function(x){return g.call(this,k(this,x));};P.setItem=function(x,v){re
 .tpv-l-precio-btn.cambiado{border-style:solid;border-color:#E0162B;color:#B01020;font-weight:800;}
 .tpv-l-precio-rst{font:inherit;border:0;background:#EEF2F7;border-radius:8px;width:32px;height:32px;cursor:pointer;color:#0B2D5B;font-size:16px;}
 .tpv-l-precio-inp{font:inherit;font-size:16px;width:84px;padding:6px 8px;border:2px solid #0B2D5B;border-radius:8px;text-align:right;}
+
+/* ----- Descuentos en pedidos ----- */
+.im-dto{display:inline-flex;align-items:center;gap:4px;flex:none;}
+.im-dto-et{font-size:12px;font-weight:700;color:#6B7A90;}
+.im-dto input.im-dto-val{width:58px !important;min-width:0;padding:6px 6px !important;text-align:right;font-size:15px;}
+.im-dto select.im-dto-tipo{width:auto !important;min-width:0;padding:6px 4px !important;font-size:15px;}
+.im-dto-fila{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin:6px 0 10px;}
+.im-dto-tit{font-weight:700;font-size:13.5px;color:#0B2D5B;}
+.im-dto-info{font-size:12.5px;color:#B01020;font-weight:700;}
+.im-dto-antes{color:#8a96a8;font-weight:400;}
+.im-dto-ahora{color:#B01020;}
 </style>
 <style>
 .cv-capa{position:fixed;inset:0;z-index:100500;background:rgba(10,14,20,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px;}
@@ -9406,7 +9417,7 @@ function addPedido(datos) {
     cantidadCordaje: datos.cordajeId ? (datos.cantidadCordaje || cantidadCordajePorDefecto(cordajeDe(datos.cordajeId), !!datos.cordajeIdH)) : null,
     cordajeIdH: datos.cordajeIdH || null,
     cantidadCordajeH: datos.cordajeIdH ? (datos.cantidadCordajeH || cantidadCordajePorDefecto(cordajeDe(datos.cordajeIdH), !!datos.cordajeId, true)) : null,
-    articulosAdicionales: Array.isArray(datos.articulosAdicionales) ? datos.articulosAdicionales.map(i => ({ articuloId: i.articuloId, cantidad: i.cantidad, precioUnitario: i.precioUnitario, nombre: i.nombre })) : [],
+    articulosAdicionales: Array.isArray(datos.articulosAdicionales) ? datos.articulosAdicionales.map(dtoCopiaArticulo) : [],
     tensionVertical: datos.tensionVertical || null, tensionHorizontal: datos.tensionHorizontal || null, precio: datos.precio || 0, fotoAntes: datos.fotoAntes || null, fotoDespues: null,
     pretensado: !!datos.pretensado,
     estado: 'pendiente', horaLlegada: Date.now(), horaInicio: null, horaFin: null, notas: datos.notas || '',
@@ -9552,6 +9563,30 @@ function nombreCordajeDe(p) {
   return cor ? cor.nombre : 'sin cordaje';
 }
 // Artículos que se han añadido al pedido además del encordado (grip, etc.)
+// ===== DESCUENTOS en un pedido: en cada accesorio y en el encordado =====
+// En un accesorio: precioBase = precio normal de la unidad; precioUnitario = lo que se cobra ya con el descuento.
+// En el encordado: dtoEncTipo / dtoEncValor / dtoEncImporte (lo que se le ha quitado). p.precio es siempre el total final.
+function dtoR(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+function dtoImporte(base, tipo, valor) { valor = Math.max(0, Number(valor) || 0); base = Math.max(0, Number(base) || 0); return dtoR(Math.min(base, tipo === '€' ? valor : base * Math.min(100, valor) / 100)); }
+function dtoTexto(tipo, valor) { valor = Number(valor) || 0; return valor > 0 ? (tipo === '€' ? '−' + euros(valor) : '−' + String(valor).replace('.', ',') + ' %') : ''; }
+function dtoAplicarArticulo(it, tipo, valor) {
+  const base = it.precioBase !== undefined ? it.precioBase : (it.precioUnitario || 0);
+  valor = Math.max(0, Number(String(valor).replace(',', '.')) || 0);
+  if (!valor) { it.precioUnitario = base; delete it.precioBase; delete it.dtoValor; if (tipo === '€') it.dtoTipo = '€'; else delete it.dtoTipo; return; }
+  it.precioBase = base; it.dtoTipo = tipo === '€' ? '€' : '%'; it.dtoValor = it.dtoTipo === '%' ? Math.min(100, valor) : Math.min(base, valor);
+  it.precioUnitario = dtoR(base - dtoImporte(base, it.dtoTipo, it.dtoValor));
+}
+function dtoCopiaArticulo(i) { const o = { articuloId: i.articuloId, cantidad: i.cantidad, precioUnitario: i.precioUnitario, nombre: i.nombre }; if (i.dtoValor > 0 && i.precioBase !== undefined) { o.precioBase = i.precioBase; o.dtoTipo = i.dtoTipo; o.dtoValor = i.dtoValor; } return o; }
+// Casilla «descuento»: cantidad + % o €. Avisa al cambiar.
+function dtoControl(tipo, valor, alCambiar, clase) {
+  const inp = el('input', { type: 'text', inputmode: 'decimal', class: 'im-dto-val', value: valor > 0 ? String(valor).replace('.', ',') : '', placeholder: '0', 'aria-label': 'Descuento' });
+  const sel = el('select', { class: 'im-dto-tipo', 'aria-label': 'Tipo de descuento' }, el('option', { value: '%' }, '%'), el('option', { value: '€' }, '€'));
+  sel.value = tipo === '€' ? '€' : '%';
+  const avisar = () => alCambiar(sel.value, Math.max(0, Number(String(inp.value).replace(',', '.').replace(/[^\d.]/g, '')) || 0));
+  inp.addEventListener('change', avisar); sel.addEventListener('change', avisar);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+  return el('span', { class: 'im-dto' + (clase ? ' ' + clase : '') }, el('span', { class: 'im-dto-et' }, 'Dto.'), inp, sel);
+}
 function textoExtras(p) { return ((p && p.articulosAdicionales) || []).filter(i => i && i.cantidad > 0).map(i => i.cantidad + ' × ' + (i.nombre || 'Artículo')).join(', '); }
 function lineaExtras(p) { const t = textoExtras(p); return t ? el('div', { class: 'im-det im-extras' }, '➕ ', el('strong', {}, t)) : null; }
 function pedidosDeCliente(clienteId) { return state.pedidos.filter(p => p.clienteId === clienteId).sort((a, b) => b.horaLlegada - a.horaLlegada); }
@@ -11298,11 +11333,22 @@ function abrirEditarPedido(p) {
   let ads = adsOrig.map(i => Object.assign({}, i));
   const adsCaja = el('div', { class: 'im-ed-ads' });
   const sumaAds = l => l.reduce((t2, i) => t2 + (i.cantidad || 0) * (i.precioUnitario || 0), 0);
+  // Descuento en el encordado: se quita del precio de encordar (el total menos los accesorios)
+  let dtoEnc = { tipo: p.dtoEncTipo === '€' ? '€' : '%', valor: p.dtoEncValor || 0, importe: p.dtoEncImporte || 0 };
+  const dtoEncInfo = el('span', { class: 'im-dto-info', id: 'imEdDtoEncInfo' });
+  const pintarDtoEnc = () => { dtoEncInfo.textContent = dtoEnc.importe > 0 ? 'Encordado: ' + euros(dtoR((parseFloat(inPrecio.value) || 0) - sumaAds(ads) + dtoEnc.importe)) + ' − ' + euros(dtoEnc.importe) + ' de descuento' : ''; };
+  const cambiarDtoEnc = (tipo, valor) => {
+    const base = dtoR((parseFloat(inPrecio.value) || 0) - sumaAds(ads) + dtoEnc.importe);
+    const imp = dtoImporte(base, tipo, valor);
+    dtoEnc = { tipo, valor: imp > 0 ? (tipo === '%' ? Math.min(100, valor) : imp) : 0, importe: imp };
+    inPrecio.value = String(dtoR(base - imp + sumaAds(ads))); pintarDtoEnc();
+  };
   const ajustarPrecioAds = (antes) => { inPrecio.value = String(Math.max(0, Math.round(((parseFloat(inPrecio.value) || 0) + sumaAds(ads) - antes) * 100) / 100)); };
   const pintarAds = () => {
     adsCaja.innerHTML = '';
-    ads.forEach((it, idx) => adsCaja.appendChild(el('div', { class: 'im-ed-ad', style: 'display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0;' },
-      el('span', {}, it.cantidad + ' × ' + (it.nombre || 'Artículo') + ' · ' + euros(it.cantidad * it.precioUnitario)),
+    ads.forEach((it, idx) => adsCaja.appendChild(el('div', { class: 'im-ed-ad', style: 'display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:4px 0;' },
+      el('span', { style: 'flex:1 1 170px;min-width:0;' }, it.cantidad + ' × ' + (it.nombre || 'Artículo') + ' · ', it.dtoValor > 0 ? el('s', { class: 'im-dto-antes' }, euros(it.cantidad * it.precioBase)) : null, it.dtoValor > 0 ? ' ' : '', el('b', { class: it.dtoValor > 0 ? 'im-dto-ahora' : '' }, euros(it.cantidad * it.precioUnitario))),
+      dtoControl(it.dtoTipo, it.dtoValor, (tipo, valor) => { const a = sumaAds(ads); dtoAplicarArticulo(it, tipo, valor); ajustarPrecioAds(a); pintarAds(); }, 'im-ed-ad-dto'),
       el('button', { type: 'button', class: 'btn btn-danger btn-sm im-ed-ad-quitar', onclick: () => { const a = sumaAds(ads); ads.splice(idx, 1); ajustarPrecioAds(a); pintarAds(); } }, 'Quitar'))));
     const sel = el('select', { class: 'im-ed-ad-sel' }, [el('option', { value: '' }, '— Elige un artículo —')].concat(opcionesArticulosExtra(a => ' · ' + euros(a.precio || 0) + ' (stock: ' + (a.stock || 0) + ')')));
     const cant = el('input', { type: 'number', min: '1', step: '1', value: '1', class: 'im-ed-ad-cant', style: 'width:70px;' });
@@ -11333,7 +11379,7 @@ function abrirEditarPedido(p) {
       fotoNueva ? el('button', { type: 'button', class: 'btn btn-ghost btn-sm im-ed-foto-quitar', onclick: () => { fotoNueva = null; pintarFoto(); } }, '🗑️ Quitar foto') : null));
     fotoCaja.appendChild(el('div', { class: 'sub', style: 'font-size:12px;margin-top:4px;' }, 'También puedes pegar una foto copiada con Ctrl+V.'));
   };
-  pintarFoto(); pintarAds();
+  pintarFoto(); pintarAds(); pintarDtoEnc();
   const alPegarFoto = (e) => { const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(x => x.type && x.type.indexOf('image/') === 0); if (it) { e.preventDefault(); ponerFoto(it.getAsFile()); } };
   const nombreCor = (id) => { const c = id ? cordajeDe(id) : null; return c ? c.nombre : 'sin cordaje'; };
   const tens = (v, h) => (v || '—') + '/' + (h || '—') + ' kg';
@@ -11361,6 +11407,11 @@ function abrirEditarPedido(p) {
     const txtAds = l => l.map(i => i.cantidad + ' × ' + i.nombre).join(', ') || 'ninguno';
     const adsCambia = JSON.stringify(ads.map(i => [i.articuloId, i.cantidad])) !== JSON.stringify(adsOrig.map(i => [i.articuloId, i.cantidad]));
     if (adsCambia) cambios.push('Artículos: ' + txtAds(adsOrig) + ' → ' + txtAds(ads));
+    const firmaDto = l => JSON.stringify(l.map(i => [i.articuloId, i.dtoValor > 0 ? i.dtoTipo : '', i.dtoValor || 0]));
+    const dtoAdsCambia = firmaDto(ads) !== firmaDto(adsOrig);
+    if (dtoAdsCambia) cambios.push('Descuento en artículos: ' + (ads.filter(i => i.dtoValor > 0).map(i => i.nombre + ' ' + dtoTexto(i.dtoTipo, i.dtoValor)).join(', ') || 'ninguno'));
+    const dtoEncCambia = dtoEnc.valor !== (p.dtoEncValor || 0) || (dtoEnc.valor > 0 && dtoEnc.tipo !== (p.dtoEncTipo || '%')) || Math.abs(dtoEnc.importe - (p.dtoEncImporte || 0)) > 0.001;
+    if (dtoEncCambia) cambios.push('Descuento en el encordado: ' + (dtoEnc.importe > 0 ? dtoTexto(dtoEnc.tipo, dtoEnc.valor) + ' (' + euros(dtoEnc.importe) + ' menos)' : 'ninguno'));
     if (fotoNueva !== (p.fotoAntes || null)) cambios.push(fotoNueva ? (p.fotoAntes ? 'Foto cambiada' : 'Foto añadida') : 'Foto quitada');
     if (!cambios.length) { root.innerHTML = ''; return; }
     const avisoCli = cli && (nuevo.nombre !== (cli.nombre || '') || nuevo.tel !== (cli.telefono || '')) ? '\n\n(El nombre y el teléfono se cambian en la ficha del cliente, para todos sus pedidos.)' : '';
@@ -11374,8 +11425,10 @@ function abrirEditarPedido(p) {
       // stock: se devuelve lo que tenía y se descuenta lo nuevo
       adsOrig.forEach(i => { const a = state.articulos.find(x => x.id === i.articuloId); if (a) a.stock = (a.stock || 0) + (i.cantidad || 0); });
       ads.forEach(i => { const a = state.articulos.find(x => x.id === i.articuloId); if (a) a.stock = Math.max(0, (a.stock || 0) - (i.cantidad || 0)); });
-      p.articulosAdicionales = ads.map(i => ({ articuloId: i.articuloId, cantidad: i.cantidad, precioUnitario: i.precioUnitario, nombre: i.nombre }));
-    }
+      p.articulosAdicionales = ads.map(dtoCopiaArticulo);
+    } else if (dtoAdsCambia) p.articulosAdicionales = ads.map(dtoCopiaArticulo);
+    if (dtoEnc.importe > 0 && nuevo.pago !== 'garantia') { p.dtoEncTipo = dtoEnc.tipo; p.dtoEncValor = dtoEnc.valor; p.dtoEncImporte = dtoEnc.importe; }
+    else { delete p.dtoEncTipo; delete p.dtoEncValor; delete p.dtoEncImporte; }
     if (fotoNueva !== (p.fotoAntes || null)) { p.fotoAntes = fotoNueva; if (window.guardarFotosTallerEnNube) window.guardarFotosTallerEnNube(p.id, p.fotoAntes, p.fotoDespues); }
     if (nuevo.pago === 'garantia' && pagoAntes !== 'garantia') { ponerGarantia(p, true); root.innerHTML = ''; render(); return; }
     if (pagoAntes === 'garantia' && nuevo.pago !== 'garantia') ponerGarantia(p, false);
@@ -11416,6 +11469,7 @@ function abrirEditarPedido(p) {
       el('div', { class: 'im-editar-grupo' },
         el('div', { class: 'im-editar-tit' }, 'Precio y pago'),
         el('div', { class: 'im-editar-2' }, field('Precio (€)', inPrecio), field('Pago', selPago)),
+        el('div', { class: 'im-dto-fila' }, el('span', { class: 'im-dto-tit' }, 'Descuento en el encordado'), dtoControl(dtoEnc.tipo, dtoEnc.valor, cambiarDtoEnc, 'im-ed-dto-enc'), dtoEncInfo),
         field('Notas', inNotas)),
       el('div', { class: 'row', style: 'margin-top:14px;gap:8px;' },
         el('button', { class: 'btn btn-primary', onclick: guardar }, 'Guardar cambios'),
@@ -11799,9 +11853,13 @@ function viewNuevoPedido() {
   const otrosArticulosListaDiv = el('div', { style: 'margin-top:8px;' });
   const totalPedidoDiv = el('div', { class: 'im-total' });
   function subtotalArticulosAdicionales() { return articulosAdicionalesLista.reduce((s, i) => s + i.cantidad * i.precioUnitario, 0); }
+  let dtoEncNuevo = { tipo: '%', valor: 0 };
+  function importeDtoEncNuevo() { return dtoImporte(parseFloat(precioInput.value) || 0, dtoEncNuevo.tipo, dtoEncNuevo.valor); }
   function actualizarTotalPedido() {
-    totalPedidoDiv.innerHTML = ''; totalPedidoDiv.append('Total del pedido', el('b', { id: 'imTotalPedido' }, sinPrecios ? '•••' : euros((parseFloat(precioInput.value) || 0) + subtotalArticulosAdicionales())));
+    const imp = importeDtoEncNuevo();
+    totalPedidoDiv.innerHTML = ''; totalPedidoDiv.append('Total del pedido', imp > 0 && !sinPrecios ? el('small', { class: 'im-dto-info', id: 'imDtoEncNuevoInfo' }, ' (encordado ' + dtoTexto(dtoEncNuevo.tipo, dtoEncNuevo.valor) + ' = ' + euros(imp) + ' menos)') : '', el('b', { id: 'imTotalPedido' }, sinPrecios ? '•••' : euros(dtoR((parseFloat(precioInput.value) || 0) - imp + subtotalArticulosAdicionales()))));
   }
+  const filaDtoEncNuevo = el('div', { class: 'im-dto-fila im-dto-fila-nuevo' }, el('span', { class: 'im-dto-tit' }, 'Descuento en el encordado'), dtoControl('%', 0, (tipo, valor) => { dtoEncNuevo = { tipo, valor: tipo === '%' ? Math.min(100, valor) : valor }; actualizarTotalPedido(); }, 'im-nv-dto-enc'));
   function pintarBtnPrecios() { btnPrecios.textContent = sinPrecios ? '👁️ Ver precios' : '🙈 Ocultar precios'; btnPrecios.title = sinPrecios ? 'Ahora están ocultos para que el cliente no los vea' : 'Ocúltalos si le das el móvil al cliente'; }
   btnPrecios.onclick = () => {
     sinPrecios = !sinPrecios; try { localStorage.setItem('imOcultarPrecios', sinPrecios ? '1' : '0'); } catch (e) {}
@@ -11814,8 +11872,9 @@ function viewNuevoPedido() {
   function repintarOtrosArticulos() {
     otrosArticulosListaDiv.innerHTML = '';
     articulosAdicionalesLista.forEach((item, idx) => {
-      otrosArticulosListaDiv.appendChild(el('div', { class: 'row', style: 'align-items:center;gap:8px;margin-bottom:4px;' },
-        el('span', { style: 'flex:1;' }, item.cantidad + ' × ' + item.nombre + (sinPrecios ? '' : ' = ' + euros(item.cantidad * item.precioUnitario))),
+      otrosArticulosListaDiv.appendChild(el('div', { class: 'row im-nv-ad', style: 'align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;' },
+        el('span', { style: 'flex:1 1 170px;min-width:0;' }, item.cantidad + ' × ' + item.nombre, sinPrecios ? '' : ' = ', !sinPrecios && item.dtoValor > 0 ? el('s', { class: 'im-dto-antes' }, euros(item.cantidad * item.precioBase)) : null, !sinPrecios && item.dtoValor > 0 ? ' ' : '', sinPrecios ? null : el('b', { class: item.dtoValor > 0 ? 'im-dto-ahora' : '' }, euros(item.cantidad * item.precioUnitario))),
+        dtoControl(item.dtoTipo, item.dtoValor, (tipo, valor) => { dtoAplicarArticulo(item, tipo, valor); repintarOtrosArticulos(); }, 'im-nv-ad-dto'),
         el('button', { class: 'btn btn-danger btn-sm', onclick: () => { articulosAdicionalesLista.splice(idx, 1); repintarOtrosArticulos(); } }, 'Quitar'),
       ));
     });
@@ -11843,6 +11902,7 @@ function viewNuevoPedido() {
   ));
   actualizarTotalPedido();
   pasoCobro.appendChild(panelOtrosArticulos);
+  pasoCobro.appendChild(filaDtoEncNuevo);
 
   const nuevaMarcaInput = el('input', { type: 'text', placeholder: 'Marca (ej: Yonex)' });
   const nuevoModeloInput = el('input', { type: 'text', placeholder: 'Modelo (ej: Astrox 200)' });
@@ -11879,7 +11939,7 @@ function viewNuevoPedido() {
       clienteId: clienteElegidoId, marcaModelo: marcaModeloFinal(), cordajeId: cordajeSelect.value || null,
       tensionVertical: tensionVInput.value ? parseFloat(tensionVInput.value) : null,
       tensionHorizontal: tensionHInput.value ? parseFloat(tensionHInput.value) : (tensionVInput.value ? parseFloat(tensionVInput.value) : null),
-      precio: (parseFloat(precioInput.value) || 0) + subtotalArticulosAdicionales(),
+      precio: dtoR((parseFloat(precioInput.value) || 0) - importeDtoEncNuevo() + subtotalArticulosAdicionales()),
       cantidadCordaje: cordajeSelect.value ? (parseFloat(cantidadCordajeInput.value) || cantidadCordajePorDefecto(cordajeDe(cordajeSelect.value), hibridoCheckbox.checked && !!cordajeHSelect.value)) : null,
       cordajeIdH: hibridoCheckbox.checked ? (cordajeHSelect.value || null) : null,
       cantidadCordajeH: (hibridoCheckbox.checked && cordajeHSelect.value) ? (parseFloat(cantidadCordajeHInput.value) || cantidadCordajePorDefecto(cordajeDe(cordajeHSelect.value), !!cordajeSelect.value, true)) : null,
@@ -11889,6 +11949,7 @@ function viewNuevoPedido() {
       pagoPrevisto: pagoSelect.value === 'garantia' ? 'alRecoger' : pagoSelect.value,
       fotoAntes, notas: notasInput.value.trim(),
     });
+    if (importeDtoEncNuevo() > 0 && pagoSelect.value !== 'garantia') { nuevo.dtoEncTipo = dtoEncNuevo.tipo; nuevo.dtoEncValor = dtoEncNuevo.valor; nuevo.dtoEncImporte = importeDtoEncNuevo(); }
     if (pagoSelect.value === 'garantia') ponerGarantia(nuevo, true);
     if (window.guardarFotosTallerEnNube) window.guardarFotosTallerEnNube(nuevo.id, nuevo.fotoAntes, null);
     clientePreseleccionadoId = irACola ? null : clienteElegidoId;
@@ -13386,10 +13447,10 @@ function facFaltanDatos() {
   return falta;
 }
 function facLineasDePedido(p) {
-  const ads = (p.articulosAdicionales || []).map(i => ({ tipo: 'material', concepto: i.nombre || 'Material', cantidad: i.cantidad || 1, precio: i.precioUnitario || 0 }));
+  const ads = (p.articulosAdicionales || []).map(i => ({ tipo: 'material', concepto: (i.nombre || 'Material') + (i.dtoValor > 0 ? ' (dto. ' + dtoTexto(i.dtoTipo, i.dtoValor).replace('−', '') + (i.dtoTipo === '€' ? '/ud.' : '') + ')' : ''), cantidad: i.cantidad || 1, precio: i.precioUnitario || 0 }));
   const precioEnc = facR((p.precio || 0) - ads.reduce((s, l) => s + l.cantidad * l.precio, 0));
   const lineas = [];
-  if (precioEnc > 0) lineas.push({ tipo: 'encordado', concepto: 'Encordado ' + (p.marcaModelo || 'raqueta') + (nombreCordajeDe(p) && nombreCordajeDe(p) !== '—' ? ' con ' + nombreCordajeDe(p) : '') + (fmtTension(p) && fmtTension(p) !== '—' ? ' a ' + fmtTension(p) : ''), cantidad: 1, precio: precioEnc });
+  if (precioEnc > 0) lineas.push({ tipo: 'encordado', concepto: 'Encordado ' + (p.marcaModelo || 'raqueta') + (nombreCordajeDe(p) && nombreCordajeDe(p) !== '—' ? ' con ' + nombreCordajeDe(p) : '') + (fmtTension(p) && fmtTension(p) !== '—' ? ' a ' + fmtTension(p) : '') + (p.dtoEncValor > 0 && p.dtoEncImporte > 0 ? ' (dto. ' + dtoTexto(p.dtoEncTipo, p.dtoEncValor).replace('−', '') + ')' : ''), cantidad: 1, precio: precioEnc });
   return lineas.concat(ads);
 }
 function facSiguienteNumero(serie, año) {

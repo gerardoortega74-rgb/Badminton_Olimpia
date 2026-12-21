@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap">
 <meta charset="UTF-8">
 <!-- build-id = versión de la app que se ve en la cabecera. Cámbialo en CADA publicación: vAAAAMMDD-nombre -->
-<meta name="build-id" content="v20261221-revision">
+<meta name="build-id" content="v20261221-numeros-ticket">
 <script>
 // Club activo: ?club=c2 abre el segundo club con SUS datos (en este dispositivo y en la nube van aparte de Olimpia).
 (function(){try{var c=new URLSearchParams(location.search).get('club')||'';if(!/^[a-z0-9]{1,12}$/.test(c))c='';window.CLUB_CTX=c;if(!c)return;
@@ -180,6 +180,10 @@ P.getItem=function(x){return g.call(this,k(this,x));};P.setItem=function(x,v){re
 @media (max-width:760px),(pointer:coarse){body.im-taller .btn-sm,body.im-taller .btn.im-otra{min-height:40px;}}
 body.im-taller .im-estado.debe{color:#7A4F00 !important;}
 body.im-taller .im-raqueta .im-num{color:#5F7086;}
+
+.tpv-num-aviso{background:#EEF4FB;color:#0B2D5B;border-radius:10px;padding:9px 12px;margin:8px 0;font-weight:700;font-size:14px;}
+.tpv-num-aviso.sin-red{background:#FFF1D6;color:#7A4F00;}
+.tpv-modal-ticket.num-espera .tpv-tk-acc .btn-primary,.tpv-modal-ticket.num-espera .tpv-tk-acc .btn-danger,.tpv-modal-ticket.num-espera .tpv-wa-caja{opacity:.4;pointer-events:none;}
 </style>
 <style>
 .cv-capa{position:fixed;inset:0;z-index:100500;background:rgba(10,14,20,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px;}
@@ -9950,7 +9954,26 @@ function tpvSiguienteNumero() {
   const max = (state.ventasTienda || []).reduce((m, v) => Math.max(m, v.numero || 0), 0);
   return max + 1;
 }
-function tpvNumTxt(v) { return 'T-' + String(v.numero || 0).padStart(4, '0'); }
+// El número de un ticket recién cobrado es provisional hasta que la nube lo confirma (numerarTickets, en subirNube):
+// así dos dispositivos que cobran a la vez, o uno sin internet, nunca acaban con el mismo número.
+function tpvNumBase(n) { return 'T-' + String(n || 0).padStart(4, '0'); }
+function tpvNumTxt(v) { return tpvNumBase(v.numero) + (v.numProv ? ' (provisional)' : ''); }
+let tpvTicketAbierto = null;
+function confirmarTickets(lista) {
+  let tocado = false;
+  (lista || []).forEach(x => {
+    const v = (state.ventasTienda || []).find(y => y.id === x.id); if (!v) return;
+    if (v.numProv || v.numero !== x.numero) { v.numero = x.numero; delete v.numProv; tocado = true; }
+    const m = v.movimientoId && (state.contabilidad.movimientos || []).find(y => y.id === v.movimientoId);
+    if (m) m.concepto = String(m.concepto || '').replace(/^Ticket T-\d+/, 'Ticket ' + tpvNumBase(x.numero));
+  });
+  if (tocado) try { localStorage.setItem('badmintonTallerState', JSON.stringify(state)); } catch (e) {}
+  const a = tpvTicketAbierto, modal = document.querySelector('#tallerModalRoot .tpv-modal-ticket');
+  if (a && modal && modal.dataset.venta === a.id && (lista || []).some(x => x.id === a.id)) {
+    const v = state.ventasTienda.find(y => y.id === a.id), tel = modal.querySelector('input[type=tel]'), escrito = tel ? tel.value : '';
+    if (v) { tpvAbrirTicket(v, a.recien); const t2 = document.querySelector('#tallerModalRoot .tpv-modal-ticket input[type=tel]'); if (t2 && escrito) t2.value = escrito; }
+  }
+}
 function tpvCobrar() {
   const lineas = tpvLineas();
   if (!lineas.length) return;
@@ -9960,13 +9983,13 @@ function tpvCobrar() {
   if (!confirm('¿Cobrar ' + euros(total) + ' (' + TPV_PAGOS[tpvPago].replace(/^\S+\s/, '').toLowerCase() + ')?\n\n' + resumen + (cli ? '\n\nCliente: ' + cli.nombre : ''))) return null;
   for (const l of lineas) { if ((Number(l.a.stock) || 0) < l.cantidad) { alert('No hay stock suficiente de «' + l.a.nombre + '». Revisa el ticket.'); return null; } }
   const venta = {
-    id: uid('vta'), numero: tpvSiguienteNumero(), fecha: Date.now(), pago: tpvPago, clienteId: cli ? cli.id : null, clienteNombre: cli ? cli.nombre : '',
+    id: uid('vta'), numero: tpvSiguienteNumero(), numProv: true, fecha: Date.now(), pago: tpvPago, clienteId: cli ? cli.id : null, clienteNombre: cli ? cli.nombre : '',
     lineas: lineas.map(l => ({ articuloId: l.a.id, nombre: l.a.nombre, cantidad: l.cantidad, precio: l.precio, coste: l.a.precioCoste || 0 })),
     total: Math.round(total * 100) / 100, anulada: false, movimientoId: null,
   };
   lineas.forEach(l => { l.a.stock = Math.max(0, (Number(l.a.stock) || 0) - l.cantidad); });
   const mov = addMovimientoTaller({ fecha: new Date().toISOString().slice(0, 10), tipo: 'ingreso', categoria: 'Venta en tienda', importe: venta.total,
-    concepto: 'Ticket ' + tpvNumTxt(venta) + ' (' + TPV_PAGOS[venta.pago].replace(/^\S+\s/, '') + ') · ' + venta.lineas.map(l => l.cantidad + ' × ' + l.nombre).join(', ') });
+    concepto: 'Ticket ' + tpvNumBase(venta.numero) + ' (' + TPV_PAGOS[venta.pago].replace(/^\S+\s/, '') + ') · ' + venta.lineas.map(l => l.cantidad + ' × ' + l.nombre).join(', ') });
   venta.movimientoId = mov ? mov.id : null;
   if (!Array.isArray(state.ventasTienda)) state.ventasTienda = [];
   state.ventasTienda.push(venta);
@@ -10324,11 +10347,14 @@ function tpvAbrirTicket(v, recienCobrado) {
   const textoWa = 'Hola' + (cli ? ' ' + cli.nombre : '') + ', aquí tienes tu ticket ' + tpvNumTxt(v) + ' de ' + (state.config.nombreTaller || 'IDERMAY CANTABRIA') + ':\n' + v.lineas.map(l => '- ' + l.cantidad + ' x ' + l.nombre + ' (' + euros(l.precio * l.cantidad) + ')').join('\n') + '\nTotal: ' + euros(v.total) + '\n¡Gracias por tu compra!';
   const caja = el('div', { class: 'tpv-tk-vista' }); caja.innerHTML = '<style>' + TPV_CSS_TICKET + '</style>' + tpvHtmlTicket(v);
   root.innerHTML = '';
+  tpvTicketAbierto = { id: v.id, recien: recienCobrado };
+  const avisoNum = v.numProv ? el('div', { class: 'tpv-num-aviso', role: 'status' }, '⏳ Confirmando el número del ticket…') : null;
   root.appendChild(el('div', { class: 'modal-bg', onclick: (e) => { if (e.target.classList.contains('modal-bg')) root.innerHTML = ''; } },
-    el('div', { class: 'modal tpv-modal-ticket', style: 'max-height:90vh;overflow-y:auto;' },
+    el('div', { class: 'modal tpv-modal-ticket' + (v.numProv ? ' num-espera' : ''), 'data-venta': v.id, style: 'max-height:90vh;overflow-y:auto;' },
       el('button', { type: 'button', class: 'tpv-cerrar-x', 'aria-label': 'Cerrar', onclick: () => { root.innerHTML = ''; } }, '✕'),
       recienCobrado ? el('div', { class: 'tpv-cobrado' }, '✅ Cobrado ' + euros(v.total)) : el('h3', {}, '🧾 Ticket ' + tpvNumTxt(v)),
       v.entregado && recienCobrado ? el('div', { class: 'tpv-cambio-grande' }, 'Cambio: ', el('b', {}, euros(v.entregado - v.total))) : null,
+      avisoNum,
       caja,
       tpvBloqueWhatsapp(v, cli, textoWa),
       el('div', { class: 'tpv-tk-acc' },
@@ -10337,6 +10363,12 @@ function tpvAbrirTicket(v, recienCobrado) {
         !v.anulada ? el('button', { class: 'btn btn-danger btn-sm', onclick: () => tpvAnular(v) }, 'Anular ticket') : null,
         el('button', { class: 'btn btn-ghost', onclick: () => { root.innerHTML = ''; } }, recienCobrado ? 'Nueva venta' : 'Cerrar')),
     )));
+  // Sin conexión no se bloquea la venta: a los 6 s se puede imprimir, pero el ticket dice que el número es provisional
+  if (avisoNum) setTimeout(() => {
+    if (!avisoNum.isConnected) return;
+    avisoNum.textContent = '⚠️ Sin conexión: este número es provisional y puede cambiar. Se confirmará solo al volver internet.';
+    avisoNum.classList.add('sin-red'); avisoNum.closest('.tpv-modal-ticket').classList.remove('num-espera');
+  }, 6000);
 }
 // Precio de una línea del ticket: se puede cambiar antes de cobrar (solo para esta venta; el artículo no cambia)
 function tpvPrecioLinea(l, enVentana) {
@@ -10615,7 +10647,7 @@ function registrarCobroPedido(p, pago, ts) {
   try { lineas = facLineasDePedido(p).map(l => ({ articuloId: null, nombre: l.concepto, cantidad: l.cantidad, precio: l.precio })); }
   catch (e) { lineas = [{ articuloId: null, nombre: 'Encordado ' + (p.marcaModelo || 'raqueta'), cantidad: 1, precio: p.precio || 0 }]; }
   if (!lineas.length) lineas = [{ articuloId: null, nombre: 'Encordado ' + (p.marcaModelo || 'raqueta'), cantidad: 1, precio: p.precio || 0 }];
-  const venta = { id: uid('vta'), numero: tpvSiguienteNumero(), fecha: ts, pago, tipo: 'encordado', pedidoId: p.id, clienteId: cli ? cli.id : null, clienteNombre: cli ? cli.nombre : '',
+  const venta = { id: uid('vta'), numero: tpvSiguienteNumero(), numProv: true, fecha: ts, pago, tipo: 'encordado', pedidoId: p.id, clienteId: cli ? cli.id : null, clienteNombre: cli ? cli.nombre : '',
     lineas, total: Math.round((p.precio || 0) * 100) / 100, anulada: false, movimientoId: null };
   if (!Array.isArray(state.ventasTienda)) state.ventasTienda = [];
   state.ventasTienda.push(venta);
@@ -10649,7 +10681,7 @@ function registrarCobroVarios(peds, pago, ts) {
   if (peds.length === 1) return registrarCobroPedido(peds[0], pago, ts);
   const cli = clienteDe(peds[0].clienteId);
   let lineas = []; peds.forEach(p => { lineas = lineas.concat(lineasCobroPedido(p)); p.pagado = true; p.fechaPago = ts; p.formaPago = pago; });
-  const venta = { id: uid('vta'), numero: tpvSiguienteNumero(), fecha: ts, pago, tipo: 'encordado', pedidoId: peds[0].id, pedidoIds: peds.map(p => p.id), clienteId: cli ? cli.id : null, clienteNombre: cli ? cli.nombre : '',
+  const venta = { id: uid('vta'), numero: tpvSiguienteNumero(), numProv: true, fecha: ts, pago, tipo: 'encordado', pedidoId: peds[0].id, pedidoIds: peds.map(p => p.id), clienteId: cli ? cli.id : null, clienteNombre: cli ? cli.nombre : '',
     lineas, total: Math.round(peds.reduce((t2, p) => t2 + (p.precio || 0), 0) * 100) / 100, anulada: false, movimientoId: null };
   if (!Array.isArray(state.ventasTienda)) state.ventasTienda = [];
   state.ventasTienda.push(venta);
@@ -14065,7 +14097,7 @@ function pedidoDesdeCorreo(d) {
   clientePreseleccionadoId = id; activeTab = 'nuevo'; saveLocal();
 }
 function movimientoDesdeCorreo(d) { addMovimientoTaller(d); activeTab = 'contabilidad'; saveLocal(); }
-return { render, mount, getState, setState, saveLocal, irATab, addPedido, abrirPantalla: abrirPantallaTaller, pantallaPlano: pantallaTallerPlano, tokenPantalla, pantallaRemota: d => { pantallaRemota = d; pantallaTallerFirma = ''; }, historialRaquetas: historialRaquetasParaPublicar, irAAlmacen: (sub) => { subTabCatalogo = sub; irA('catalogo'); }, pdfPendientesDeCobro, tituloTab, pedidoDesdeCorreo, movimientoDesdeCorreo };
+return { render, mount, getState, setState, saveLocal, irATab, addPedido, confirmarTickets, abrirPantalla: abrirPantallaTaller, pantallaPlano: pantallaTallerPlano, tokenPantalla, pantallaRemota: d => { pantallaRemota = d; pantallaTallerFirma = ''; }, historialRaquetas: historialRaquetasParaPublicar, irAAlmacen: (sub) => { subTabCatalogo = sub; irA('catalogo'); }, pdfPendientesDeCobro, tituloTab, pedidoDesdeCorreo, movimientoDesdeCorreo };
 })();
 
 </script>
@@ -21915,6 +21947,19 @@ function textoPermisoNube(u) {
   if (!u) return '⚠️ Nube: no estás conectado con tu cuenta y no se guarda. Pulsa Salir y entra con «🔐 Administrador» (email y contraseña) o con tu nombre y PIN.';
   return '⚠️ Nube: la cuenta ' + (u.email || 'actual') + ' no tiene permiso para guardar. Pulsa Salir y vuelve a entrar; si sigue igual, avisa a Gerardo.';
 }
+// Reparte los números definitivos dentro de la misma transacción que guarda: solo un dispositivo puede guardar a la vez,
+// y siempre viendo los tickets que ya hay en la nube.
+function numerarTickets(datos) {
+  const t = datos && datos.taller, vs = t && Array.isArray(t.ventasTienda) ? t.ventasTienda : [];
+  const prov = vs.filter(v => v && v.numProv); if (!prov.length) return [];
+  let max = vs.reduce((m, v) => v && !v.numProv ? Math.max(m, v.numero || 0) : m, 0);
+  return prov.sort((a, b) => (a.fecha || 0) - (b.fecha || 0)).map(v => {
+    v.numero = ++max; delete v.numProv;
+    const m = v.movimientoId && t.contabilidad && (t.contabilidad.movimientos || []).find(x => x.id === v.movimientoId);
+    if (m) m.concepto = String(m.concepto || '').replace(/^Ticket T-\d+/, 'Ticket T-' + String(v.numero).padStart(4, '0'));
+    return { id: v.id, numero: v.numero };
+  });
+}
 function subirNube() {
   nubeSyncTimer = null;
   if (subiendoNube) { nubeSyncTimer = setTimeout(subirNube, 400); return; }
@@ -21939,14 +21984,22 @@ function subirNube() {
       datos = fusionar3(baseNube || {}, local, datosComparablesNube(desenvolverArraysAnidados(remotoRaw)));
       fusionado = true;
     }
+    datos = JSON.parse(JSON.stringify(datos)); // copia: si la transacción se repite, se vuelve a numerar desde cero
+    const numerados = numerarTickets(datos);
     const payload = envolverArraysAnidados(JSON.parse(JSON.stringify(Object.assign({}, datos, { actualizadoEn: Date.now(), _rev: remRev + 1, _disp: DISPOSITIVO_NUBE }))));
     t.set(ref, payload);
-    return { rev: remRev + 1, datos, fusionado };
-  })).then(({ rev, datos, fusionado }) => {
+    return { rev: remRev + 1, datos, fusionado, numerados };
+  })).then(({ rev, datos, fusionado, numerados }) => {
     subiendoNube = false;
     revNube = rev;
     baseNube = datos;
-    if (fusionado) { aplicarDatosDeNube(datos); refrescarPantallaActual(); }
+    if (fusionado) {
+      // Lo que se haya tocado aquí mientras se guardaba se conserva (se sube en la siguiente vuelta)
+      const ahora = datosComparablesNube(estadoCompletoParaNube());
+      aplicarDatosDeNube(igualJSON(ahora, local) ? JSON.parse(JSON.stringify(datos)) : fusionar3(local, ahora, JSON.parse(JSON.stringify(datos))));
+      refrescarPantallaActual();
+    }
+    if (numerados.length) { TallerApp.confirmarTickets(numerados); if (!fusionado && !document.querySelector('#tallerModalRoot .modal')) refrescarPantallaActual(); }
     reintentoPermisoNube = false;
     marcarEstadoNube('☁️ Sincronizado');
     if (igualJSON(datosComparablesNube(estadoCompletoParaNube()), baseNube)) marcarTodoSubido(); else guardarBaseLocal();

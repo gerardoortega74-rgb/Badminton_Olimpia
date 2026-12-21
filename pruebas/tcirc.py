@@ -37,7 +37,7 @@ with sync_playwright() as p:
     ok(pg.locator('.cir-jornada').count()==3, f'{dev}: 3 jornadas')
     pg.locator('.cir-j-torneo').nth(0).select_option('t1'); pg.wait_for_timeout(300)
     pg.locator('.cir-j-torneo').nth(1).select_option('t2'); pg.wait_for_timeout(300)
-    pg.locator('.cir-j-fecha').nth(2).fill('2026-12-13'); pg.locator('.cir-j-fecha').nth(2).dispatch_event('change'); pg.wait_for_timeout(300)
+    pg.locator('.cir-j-fecha').nth(2).fill('2099-12-13'); pg.locator('.cir-j-fecha').nth(2).dispatch_event('change'); pg.wait_for_timeout(300)
     rk=pg.evaluate("rankingCircuito(circuitosCfg()[0])")
     f=next(r for r in rk if r['id']=='IF_catA')['filas']; d=next(r for r in rk if r['id']=='DM_catB')['filas']
     tot={x['nombre']:x['total'] for x in f}; print(dev,tot, {x['nombre']:x['total'] for x in d})

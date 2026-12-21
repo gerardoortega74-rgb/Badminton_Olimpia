@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap">
 <meta charset="UTF-8">
 <!-- build-id = versión de la app que se ve en la cabecera. Cámbialo en CADA publicación: vAAAAMMDD-nombre -->
-<meta name="build-id" content="v20261219-caja-accesorios">
+<meta name="build-id" content="v20261221-revision">
 <script>
 // Club activo: ?club=c2 abre el segundo club con SUS datos (en este dispositivo y en la nube van aparte de Olimpia).
 (function(){try{var c=new URLSearchParams(location.search).get('club')||'';if(!/^[a-z0-9]{1,12}$/.test(c))c='';window.CLUB_CTX=c;if(!c)return;
@@ -173,6 +173,13 @@ P.getItem=function(x){return g.call(this,k(this,x));};P.setItem=function(x,v){re
 .im-dto-info{font-size:12.5px;color:#B01020;font-weight:700;}
 .im-dto-antes{color:#8a96a8;font-weight:400;}
 .im-dto-ahora{color:#B01020;}
+
+.im-sin-precios .im-dto,.im-sin-precios .im-dto-fila{display:none;}
+
+/* Botones pequeños del taller: en pantallas táctiles, altura suficiente para acertar con el dedo */
+@media (max-width:760px),(pointer:coarse){body.im-taller .btn-sm,body.im-taller .btn.im-otra{min-height:40px;}}
+body.im-taller .im-estado.debe{color:#7A4F00 !important;}
+body.im-taller .im-raqueta .im-num{color:#5F7086;}
 </style>
 <style>
 .cv-capa{position:fixed;inset:0;z-index:100500;background:rgba(10,14,20,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px;}
@@ -9359,8 +9366,9 @@ function calcularFinesCola(pedidos, tiempoMedioMin) {
   const activos = (pedidos || []).filter(p => !p.aplazado && (p.estado === 'pendiente' || p.estado === 'en_proceso')).sort(compararCola);
   const fines = {};
   let t = 0;
-  const enCurso = activos.find(p => p.estado === 'en_proceso');
-  if (enCurso) { t = (enCurso.horaInicio || enCurso.horaLlegada || 0) + ms; fines[enCurso.id] = t; }
+  // Puede haber más de una empezada: cada una tiene su hora prevista y la cola sigue cuando acaba la última
+  const enCurso = activos.filter(p => p.estado === 'en_proceso');
+  if (enCurso.length) enCurso.forEach(p => { fines[p.id] = (p.horaInicio || p.horaLlegada || 0) + ms; t = Math.max(t, fines[p.id]); });
   else {
     const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
     t = (pedidos || []).filter(p => p.horaFin && p.horaFin >= hoy.getTime()).reduce((m, p) => Math.max(m, p.horaFin), 0);
@@ -11440,8 +11448,15 @@ function abrirEditarPedido(p) {
     // Si ya estaba cobrada con ticket, el ticket se actualiza con los datos nuevos
     const vt = (p.pagado && typeof ventaDePedido === 'function') ? ventaDePedido(p) : null;
     if (vt) {
-      try { vt.lineas = facLineasDePedido(p).map(l => ({ articuloId: null, nombre: l.concepto, cantidad: l.cantidad, precio: l.precio })); } catch (e) { }
-      vt.total = Math.round((p.precio || 0) * 100) / 100; vt.clienteNombre = cli ? cli.nombre : vt.clienteNombre;
+      const conjunto = (vt.pedidoIds || []).length > 1;
+      try {
+        const suyas = facLineasDePedido(p).map(l => Object.assign({ articuloId: null, nombre: l.concepto, cantidad: l.cantidad, precio: l.precio }, conjunto ? { pedidoId: p.id } : {}));
+        if (conjunto) { // ticket de varias raquetas: solo cambian las líneas de esta
+          const i = vt.lineas.findIndex(l => l.pedidoId === p.id), resto = vt.lineas.filter(l => l.pedidoId !== p.id);
+          resto.splice(i < 0 ? resto.length : i, 0, ...suyas); vt.lineas = resto;
+        } else vt.lineas = suyas;
+      } catch (e) { }
+      vt.total = Math.round((conjunto ? vt.lineas.reduce((a, l) => a + (l.precio || 0) * (l.cantidad || 0), 0) : (p.precio || 0)) * 100) / 100; vt.clienteNombre = cli ? cli.nombre : vt.clienteNombre;
     }
     root.innerHTML = '';
     render();
@@ -19930,7 +19945,8 @@ function estadoPublicoParaNube() {
       precio: p.precio, pagado: p.pagado, aplazado: p.aplazado, tieneFotoDespues: !!p.fotoDespues, fotoAntes: null, fotoDespues: null,
       articulosAdicionales: (p.articulosAdicionales || []).filter(i => i && i.cantidad > 0).map(i => ({ cantidad: i.cantidad, nombre: i.nombre || 'Artículo' })),
     })),
-    clientes: (t.clientes || []).map(c => ({ id: c.id, nombre: c.nombre })),
+    // Lo puede leer cualquiera: solo el nombre de pila (es lo único que enseña la página de seguimiento), nunca los apellidos
+    clientes: (() => { const conPedido = new Set((t.pedidos || []).map(p => p.clienteId)); return (t.clientes || []).filter(c => conPedido.has(c.id)).map(c => ({ id: c.id, nombre: String(c.nombre || '').trim().split(/\s+/)[0] })); })(),
     articulos: (t.articulos || []).map(a => {
       const o = Object.assign({}, a, { foto: null, tieneFoto: !!a.foto, nFotosExtra: (a.fotosExtra || []).length }); delete o.fotosExtra;
       Object.keys(o).forEach(k => { if (/coste|costo|compra|proveedor|margen/i.test(k)) delete o[k]; });

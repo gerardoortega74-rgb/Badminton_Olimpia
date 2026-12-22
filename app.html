@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap">
 <meta charset="UTF-8">
 <!-- build-id = versión de la app que se ve en la cabecera. Cámbialo en CADA publicación: vAAAAMMDD-nombre -->
-<meta name="build-id" content="v20261221-numeros-ticket">
+<meta name="build-id" content="v20261222-fotos">
 <script>
 // Club activo: ?club=c2 abre el segundo club con SUS datos (en este dispositivo y en la nube van aparte de Olimpia).
 (function(){try{var c=new URLSearchParams(location.search).get('club')||'';if(!/^[a-z0-9]{1,12}$/.test(c))c='';window.CLUB_CTX=c;if(!c)return;
@@ -184,6 +184,9 @@ body.im-taller .im-raqueta .im-num{color:#5F7086;}
 .tpv-num-aviso{background:#EEF4FB;color:#0B2D5B;border-radius:10px;padding:9px 12px;margin:8px 0;font-weight:700;font-size:14px;}
 .tpv-num-aviso.sin-red{background:#FFF1D6;color:#7A4F00;}
 .tpv-modal-ticket.num-espera .tpv-tk-acc .btn-primary,.tpv-modal-ticket.num-espera .tpv-tk-acc .btn-danger,.tpv-modal-ticket.num-espera .tpv-wa-caja{opacity:.4;pointer-events:none;}
+
+#avisoFotos{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:900;background:#0B2545;color:#fff;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:700;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25);width:max-content;max-width:92vw;border-radius:18px;}
+#avisoFotos button{font:inherit;border:0;border-radius:999px;background:#fff;color:#0B2545;padding:8px 12px;min-height:36px;cursor:pointer;}
 </style>
 <style>
 .cv-capa{position:fixed;inset:0;z-index:100500;background:rgba(10,14,20,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px;}
@@ -14097,7 +14100,7 @@ function pedidoDesdeCorreo(d) {
   clientePreseleccionadoId = id; activeTab = 'nuevo'; saveLocal();
 }
 function movimientoDesdeCorreo(d) { addMovimientoTaller(d); activeTab = 'contabilidad'; saveLocal(); }
-return { render, mount, getState, setState, saveLocal, irATab, addPedido, confirmarTickets, abrirPantalla: abrirPantallaTaller, pantallaPlano: pantallaTallerPlano, tokenPantalla, pantallaRemota: d => { pantallaRemota = d; pantallaTallerFirma = ''; }, historialRaquetas: historialRaquetasParaPublicar, irAAlmacen: (sub) => { subTabCatalogo = sub; irA('catalogo'); }, pdfPendientesDeCobro, tituloTab, pedidoDesdeCorreo, movimientoDesdeCorreo };
+return { render, mount, getState, setState, saveLocal, irATab, pestana: () => activeTab, addPedido, confirmarTickets, abrirPantalla: abrirPantallaTaller, pantallaPlano: pantallaTallerPlano, tokenPantalla, pantallaRemota: d => { pantallaRemota = d; pantallaTallerFirma = ''; }, historialRaquetas: historialRaquetasParaPublicar, irAAlmacen: (sub) => { subTabCatalogo = sub; irA('catalogo'); }, pdfPendientesDeCobro, tituloTab, pedidoDesdeCorreo, movimientoDesdeCorreo };
 })();
 
 </script>
@@ -19454,8 +19457,9 @@ function estadoCompletoParaNube(completo) {
   const tallerParaNube = JSON.parse(JSON.stringify(TallerApp.getState()));
   if (Array.isArray(tallerParaNube.pedidos)) {
     tallerParaNube.pedidos.forEach(p => {
-      p.tieneFotoAntes = !!p.fotoAntes;
-      p.tieneFotoDespues = !!p.fotoDespues;
+      const sinBajar = typeof fotosPedidosCache !== 'undefined' && fotosPedidosCache[p.id] === undefined;
+      p.tieneFotoAntes = !!p.fotoAntes || (sinBajar && !!p.tieneFotoAntes);
+      p.tieneFotoDespues = !!p.fotoDespues || (sinBajar && !!p.tieneFotoDespues);
       p.fotoAntes = null;
       p.fotoDespues = null;
     });
@@ -19468,7 +19472,7 @@ function estadoCompletoParaNube(completo) {
   }
   if (Array.isArray(tallerParaNube.articulos)) {
     tallerParaNube.articulos.forEach(a => {
-      a.tieneFoto = !!a.foto;
+      a.tieneFoto = !!a.foto || (typeof fotosArticulosCache !== 'undefined' && fotosArticulosCache[a.id] === undefined && !!a.tieneFoto);
       a.foto = null;
       a.nFotosExtra = (a.fotosExtra || []).length;
       delete a.fotosExtra;
@@ -19494,6 +19498,7 @@ function estadoCompletoParaNube(completo) {
 function coleccionFotosTaller() { return docPrincipal().collection('taller_fotos'); }
 function guardarFotosTallerEnNube(pedidoId, fotoAntes, fotoDespues) {
   fotosPedidosCache[pedidoId] = { fotoAntes: fotoAntes || null, fotoDespues: fotoDespues || null };
+  fotosGuardarLocal(pedidoId, fotosPedidosCache[pedidoId], 0);
   if (!firebaseDisponible || !sincronizacionInicialLista) return;
   coleccionFotosTaller().doc(pedidoId).set({ fotoAntes: fotoAntes || null, fotoDespues: fotoDespues || null }).catch(err => {
     console.warn('Error guardando fotos del taller en la nube:', err);
@@ -19514,57 +19519,129 @@ let logoTallerCache = null;
 let fotosArticulosCache = {};
 let fotosExtraCache = {};
 let fotosPedidosCache = {};
+// ===== DESCARGA DE FOTOS =====
+// Foto a foto (primero los artículos), con reintentos y con copia en el dispositivo: antes se pedían todas de golpe y,
+// si fallaba, no salía ninguna y no se decía nada. Cada foto lleva una marca (fotoV) que cambia al cambiar la foto,
+// así solo se vuelve a descargar la que es nueva.
+const FOTOS_CADUCAN = 3 * 86400000;
+let fotosEstado = { fase: '', hechas: 0, total: 0, fallos: 0, error: '' }, fotosCargando = null, fotosPintadas = 0;
+let fotosBdPromesa = null;
+function fotosBd() {
+  if (!fotosBdPromesa) fotosBdPromesa = new Promise(ok => {
+    try {
+      const r = indexedDB.open('olimpiaFotos', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('fotos', { keyPath: 'id' });
+      r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); r.onblocked = () => ok(null);
+      setTimeout(() => ok(null), 4000);
+    } catch (e) { ok(null); }
+  });
+  return fotosBdPromesa;
+}
+function fotosLeerLocal() {
+  return fotosBd().then(bd => bd ? new Promise(ok => {
+    try { const r = bd.transaction('fotos').objectStore('fotos').getAll(); r.onsuccess = () => { const m = {}; (r.result || []).forEach(x => { m[x.id] = x; }); ok(m); }; r.onerror = () => ok({}); } catch (e) { ok({}); }
+  }) : {});
+}
+function fotosGuardarLocal(id, d, v) { fotosBd().then(bd => { if (bd) try { bd.transaction('fotos', 'readwrite').objectStore('fotos').put({ id, d: d || null, v: v || 0, ts: Date.now() }); } catch (e) {} }); }
+function fotosBorrarLocal() { return fotosBd().then(bd => { if (bd) try { bd.transaction('fotos', 'readwrite').objectStore('fotos').clear(); } catch (e) {} }); }
+function fotoPoner(tipo, id, d) {
+  const t = TallerApp.getState(); d = d || {};
+  if (tipo === 'articulo') { if (d.fotoArticulo === undefined) return; fotosArticulosCache[id] = d.fotoArticulo || null; const a = (t.articulos || []).find(x => x.id === id); if (a) a.foto = fotosArticulosCache[id]; }
+  else if (tipo === 'extra') { if (!Array.isArray(d.fotos)) return; fotosExtraCache[id] = d.fotos.slice(); const a = (t.articulos || []).find(x => x.id === id); if (a) a.fotosExtra = d.fotos.slice(); }
+  else if (tipo === 'pedido') { if (d.fotoAntes === undefined && d.fotoDespues === undefined) return; fotosPedidosCache[id] = { fotoAntes: d.fotoAntes || null, fotoDespues: d.fotoDespues || null }; const q = (t.pedidos || []).find(x => x.id === id); if (q) { q.fotoAntes = fotosPedidosCache[id].fotoAntes; q.fotoDespues = fotosPedidosCache[id].fotoDespues; } }
+  else if (id === '_config_tarjeta') { if (d.foto === undefined) return; tarjetaVisitaCache = d.foto || null; if (t.config) t.config.tarjetaVisitaFoto = tarjetaVisitaCache; }
+  else if (id === '_config_logo') { if (d.foto === undefined) return; logoTallerCache = d.foto || null; if (t.config) t.config.logoTaller = logoTallerCache; }
+}
+// Un intento por foto con límite de tiempo; hasta 4 intentos. Sin permiso no se insiste.
+function fotoPedir(docId, intento) {
+  intento = intento || 1;
+  return Promise.race([coleccionFotosTaller().doc(docId).get(), new Promise((_, mal) => setTimeout(() => mal(new Error('tiempo agotado')), 25000))])
+    .then(d => { if (!d.exists && d.metadata && d.metadata.fromCache) throw new Error('sin conexión'); return d.exists ? (d.data() || {}) : null; })
+    .catch(e => {
+      if (intento >= 4 || /permission/.test(String((e && (e.code || e.message)) || ''))) throw e;
+      return new Promise(r => setTimeout(r, 800 * intento * intento)).then(() => fotoPedir(docId, intento + 1));
+    });
+}
+function fotosEnTandas(lista, alPoner) {
+  let i = 0;
+  const obrero = () => {
+    if (i >= lista.length) return Promise.resolve();
+    const x = lista[i++];
+    return fotoPedir(x.doc).then(d => { fotoPoner(x.tipo, x.id, d); fotosGuardarLocal(x.doc, d, x.v); }, e => { fotosEstado.fallos++; fotosEstado.error = String((e && (e.code || e.message)) || 'error').slice(0, 60); })
+      .then(() => { fotosEstado.hechas++; pintarAvisoFotos(); if (alPoner) alPoner(); }).then(obrero);
+  };
+  return Promise.all(Array.from({ length: 6 }, obrero));
+}
+function pintarAvisoFotos() {
+  let b = document.getElementById('avisoFotos');
+  const enTaller = typeof currentSection !== 'undefined' && currentSection === 'taller' && document.body.classList.contains('im-taller'), e = fotosEstado;
+  const ver = enTaller && !esVistaPublica() && ((e.fase === 'articulos' && e.total > 0) || (e.fase === 'fin' && e.fallos > 0));
+  if (!ver) { if (b) b.remove(); return; }
+  if (!b) { b = el('div', { id: 'avisoFotos', role: 'status' }); document.body.appendChild(b); }
+  b.innerHTML = '';
+  if (e.fase === 'fin') b.append(el('span', {}, '⚠️ No se han podido descargar ' + e.fallos + (e.fallos === 1 ? ' foto' : ' fotos') + ' (' + e.error + ')'), el('button', { type: 'button', onclick: () => { b.remove(); cargarFotosTallerDeNube(); } }, 'Reintentar'), el('button', { type: 'button', 'aria-label': 'Cerrar', onclick: () => { fotosEstado.fallos = 0; b.remove(); } }, '✕'));
+  else b.append(el('span', {}, '📷 Descargando fotos… ' + e.hechas + ' de ' + e.total));
+}
+// Repinta solo las pantallas que enseñan fotos, y nunca mientras se está escribiendo o con una ventana abierta
+function pintarFotosTaller(forzar) {
+  if (!forzar && Date.now() - fotosPintadas < 2500) return;
+  fotosPintadas = Date.now();
+  if (typeof esVistaTiendaOnline === 'function' && esVistaTiendaOnline()) { if (forzar) renderTiendaOnline(); return; }
+  if (typeof esVistaPublicaTaller === 'function' && esVistaPublicaTaller()) { if (forzar) renderVistaPublicaTaller(); return; }
+  if (esVistaPublica() || typeof currentSection === 'undefined' || currentSection !== 'taller' || TallerApp.pestana() === 'nuevo') return;
+  if (usuarioOcupadoEnPantalla()) { if (forzar) setTimeout(() => pintarFotosTaller(true), 1500); return; }
+  const y = window.scrollY; TallerApp.render(); renderShellHeader(); requestAnimationFrame(() => window.scrollTo(0, y));
+}
 function cargarFotosTallerDeNube() {
   if (!firebaseDisponible) return Promise.resolve();
-  return coleccionFotosTaller().get().then(snap => {
-    const mapa = {};
-    snap.forEach(doc => { mapa[doc.id] = doc.data(); });
-    const tallerState = TallerApp.getState();
-    if (Array.isArray(tallerState.pedidos)) {
-      tallerState.pedidos.forEach(p => {
-        if (mapa[p.id]) {
-          const fa = mapa[p.id].fotoAntes || null;
-          const fd = mapa[p.id].fotoDespues || null;
-          fotosPedidosCache[p.id] = { fotoAntes: fa, fotoDespues: fd };
-          p.fotoAntes = fa; p.fotoDespues = fd;
-        }
-      });
-    }
-    let imagenDeMarcaCambio = false;
-    if (mapa['_config_tarjeta']) {
-      tarjetaVisitaCache = mapa['_config_tarjeta'].foto || null;
-      if (tallerState.config) tallerState.config.tarjetaVisitaFoto = tarjetaVisitaCache;
-      imagenDeMarcaCambio = true;
-    }
-    if (mapa['_config_logo']) {
-      logoTallerCache = mapa['_config_logo'].foto || null;
-      if (tallerState.config) tallerState.config.logoTaller = logoTallerCache;
-      imagenDeMarcaCambio = true;
-    }
-    if (imagenDeMarcaCambio) {
-      if (typeof esVistaPublicaTaller === 'function' && esVistaPublicaTaller()) { if (typeof renderVistaPublicaTaller === 'function') renderVistaPublicaTaller(); }
-      else if (typeof esVistaTiendaOnline === 'function' && esVistaTiendaOnline()) { if (typeof renderTiendaOnline === 'function') renderTiendaOnline(); }
-      else if (window.renderShellHeader) window.renderShellHeader();
-      if (typeof currentSection !== 'undefined' && currentSection === 'taller' && window.actualizarMarcaAguaTaller) window.actualizarMarcaAguaTaller(true);
-      if (typeof currentSection !== 'undefined' && currentSection === 'home' && typeof renderHome === 'function') renderHome();
-    }
-    if (Array.isArray(tallerState.articulos)) {
-      tallerState.articulos.forEach(a => {
-        if (mapa[a.id] && mapa[a.id].fotoArticulo !== undefined) {
-          fotosArticulosCache[a.id] = mapa[a.id].fotoArticulo || null;
-          a.foto = fotosArticulosCache[a.id];
-        }
-        if (mapa[a.id + '__extra'] && Array.isArray(mapa[a.id + '__extra'].fotos)) {
-          fotosExtraCache[a.id] = mapa[a.id + '__extra'].fotos.slice();
-          a.fotosExtra = fotosExtraCache[a.id].slice();
-        }
-      });
-    }
-  }).catch(err => { console.warn('No se pudieron cargar las fotos del taller:', err); });
+  if (fotosCargando) return fotosCargando;
+  fotosCargando = hacerCargaFotos().catch(e => { console.warn('No se pudieron cargar las fotos del taller:', e); }).then(() => { fotosCargando = null; });
+  return fotosCargando;
 }
+async function hacerCargaFotos() {
+  const publica = esVistaPublica(), t = TallerApp.getState(), arts = (t.articulos || []).filter(a => a && a.id);
+  fotosEstado = { fase: '', hechas: 0, total: 0, fallos: 0, error: '' };
+  const fila = (tipo, id, doc, v) => ({ tipo, id, doc, v: v || 0 });
+  const marca = [fila('config', '_config_logo', '_config_logo'), fila('config', '_config_tarjeta', '_config_tarjeta')];
+  const principales = arts.slice().sort((a, b) => (!!(b.ventaTienda || b.ventaOnline)) - (!!(a.ventaTienda || a.ventaOnline))).map(a => fila('articulo', a.id, a.id, a.fotoV));
+  const extras = arts.map(a => fila('extra', a.id, a.id + '__extra', a.fotoV));
+  // En las páginas públicas solo hace falta la raqueta del enlace, no las de todos los clientes
+  const enlace = publica ? new URLSearchParams(location.search).get('pedido') : '';
+  const peds = (t.pedidos || []).filter(p => p && p.id && (!publica || p.id === enlace)).sort((a, b) => (b.horaLlegada || 0) - (a.horaLlegada || 0));
+  const raquetas = peds.map(p => fila('pedido', p.id, p.id, 0));
+  const cerrado = {}; peds.forEach(p => { cerrado[p.id] = p.estado === 'entregado'; });
+  // 1) lo que ya está en este dispositivo sale al momento
+  const local = await fotosLeerLocal();
+  const todas = marca.concat(principales, extras, raquetas);
+  let deLocal = 0; todas.forEach(x => { const c = local[x.doc]; if (c && c.d) { fotoPoner(x.tipo, x.id, c.d); deLocal++; } });
+  if (deLocal) pintarFotosTaller(true);
+  // 2) se descarga lo que falta, lo que ha cambiado y lo que tiene más de 3 días
+  const falta = x => { const c = local[x.doc]; return !c || (c.v || 0) !== x.v || (x.tipo === 'pedido' && cerrado[x.id] ? !c.d && Date.now() - c.ts > FOTOS_CADUCAN : x.tipo === 'pedido' || Date.now() - c.ts > FOTOS_CADUCAN); };
+  const a1 = principales.filter(falta), a2 = extras.filter(falta), a3 = raquetas.filter(falta);
+  await fotosEnTandas(marca.filter(falta));
+  fotosEstado.fase = 'articulos'; fotosEstado.hechas = 0; fotosEstado.total = a1.length; pintarAvisoFotos();
+  await fotosEnTandas(a1, () => pintarFotosTaller());
+  fotosEstado.fase = 'resto'; pintarAvisoFotos(); if (a1.length) pintarFotosTaller(true);
+  await fotosEnTandas(a3, () => {}); await fotosEnTandas(a2);
+  fotosEstado.fase = 'fin'; pintarAvisoFotos(); if (a2.length || a3.length) pintarFotosTaller(true);
+}
+// Una foto cambiada en otro dispositivo: llega sola, sin recargar
+let fotosTimerCambios = null;
+function fotosBuscarCambios() {
+  clearTimeout(fotosTimerCambios);
+  fotosTimerCambios = setTimeout(() => {
+    if (fotosCargando || !sincronizacionInicialLista || esVistaPublica() || esOtroClub()) return;
+    fotosLeerLocal().then(local => {
+      const l = []; (TallerApp.getState().articulos || []).forEach(a => { if (!a || !a.fotoV) return; [['articulo', a.id], ['extra', a.id + '__extra']].forEach(([tipo, doc]) => { if (((local[doc] || {}).v || 0) !== a.fotoV) l.push({ tipo, id: a.id, doc, v: a.fotoV }); }); });
+      if (l.length) return fotosEnTandas(l).then(() => pintarFotosTaller(true));
+    }).catch(() => {});
+  }, 1500);
+}
+function fotoMarcarCambio(articuloId) { const a = (TallerApp.getState().articulos || []).find(x => x.id === articuloId); if (!a) return 0; a.fotoV = Date.now(); programarSyncNube(); return a.fotoV; }
 function guardarTarjetaVisitaTallerEnNube(foto) {
   tarjetaVisitaCache = foto || null;
   if (!firebaseDisponible || !sincronizacionInicialLista) return;
+  fotosGuardarLocal('_config_tarjeta', { foto: foto || null }, 0);
   coleccionFotosTaller().doc('_config_tarjeta').set({ foto: foto || null }).catch(err => {
     console.warn('Error guardando la tarjeta de visita en la nube:', err);
     marcarEstadoNube('⚠️ No se pudo guardar la tarjeta de visita: ' + (err && err.message ? err.message : 'error desconocido'));
@@ -19573,6 +19650,7 @@ function guardarTarjetaVisitaTallerEnNube(foto) {
 function guardarLogoTallerEnNube(foto) {
   logoTallerCache = foto || null;
   if (!firebaseDisponible || !sincronizacionInicialLista) return;
+  fotosGuardarLocal('_config_logo', { foto: foto || null }, 0);
   coleccionFotosTaller().doc('_config_logo').set({ foto: foto || null }).catch(err => {
     console.warn('Error guardando el logo del taller en la nube:', err);
     marcarEstadoNube('⚠️ No se pudo guardar el logo del taller: ' + (err && err.message ? err.message : 'error desconocido'));
@@ -19581,6 +19659,7 @@ function guardarLogoTallerEnNube(foto) {
 function guardarFotoArticuloTallerEnNube(articuloId, foto) {
   fotosArticulosCache[articuloId] = foto || null;
   if (!firebaseDisponible || !sincronizacionInicialLista) return;
+  fotosGuardarLocal(articuloId, { fotoArticulo: foto || null }, fotoMarcarCambio(articuloId));
   coleccionFotosTaller().doc(articuloId).set({ fotoArticulo: foto || null }, { merge: true }).catch(err => {
     console.warn('Error guardando la foto del artículo en la nube:', err);
     marcarEstadoNube('⚠️ No se pudo guardar la foto del artículo: ' + (err && err.message ? err.message : 'error desconocido'));
@@ -19594,6 +19673,7 @@ window.guardarFotoArticuloTallerEnNube = guardarFotoArticuloTallerEnNube;
 function guardarFotosExtraArticuloEnNube(articuloId, fotos) {
   fotosExtraCache[articuloId] = (fotos || []).slice();
   if (!firebaseDisponible || !sincronizacionInicialLista) return;
+  fotosGuardarLocal(articuloId + '__extra', { fotos: (fotos || []).slice() }, fotoMarcarCambio(articuloId));
   coleccionFotosTaller().doc(articuloId + '__extra').set({ fotos: (fotos || []).slice() }).catch(err => {
     console.warn('Error guardando las fotos del artículo en la nube:', err);
     marcarEstadoNube('⚠️ No se pudieron guardar las fotos del artículo: ' + (err && err.message ? err.message : 'error desconocido'));
@@ -21182,6 +21262,7 @@ function arranqueConCuentas(arranqueLegado) {
 function limpiarDatosLocalesClub() {
   ['badmintonAccessControl', 'badmintonJugadoresExternos', 'badmintonJugadoresGlobal', 'badmintonPagosState', 'badmintonPlanSensibles', 'badmintonPlanState', 'badmintonTallerState', 'badmintonTorneoState', 'badmintonTorneosHistorial', 'badmintonTorneoActivoId']
     .concat(['badmintonNubeBase', 'badmintonNubePendiente']).forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+  fotosBorrarLocal();
   accessControl = { usuarios: [], permisos: { usuario: {}, lectura: {} } };
   jugadoresGlobal = []; jugadoresExternos = [];
 }
@@ -21238,7 +21319,7 @@ function cargarDatosClubCompletos() {
     if ((!doc.exists && clubGlobal.nombre) || (esOtroClub() && window.club2Renombrado)) programarSyncNube();
     if (doc.exists) subirCopiaPublica();
     cargarRecibosDeNube().then(() => { const s = document.getElementById('pagosScreen'); if (s && s.style.display !== 'none') PagosApp.render(); }).catch(() => {});
-    cargarFotosTallerDeNube().then(() => { const s = document.getElementById('tallerScreen'); if (s && s.style.display !== 'none') { TallerApp.render(); renderShellHeader(); } }).catch(() => {});
+    cargarFotosTallerDeNube();
   });
 }
 function errorDeEntrada(texto) {
@@ -22106,6 +22187,7 @@ function aplicarDatosDeNube(dataOriginal) {
       if (fotosPedidosCache[p.id] !== undefined) { p.fotoAntes = fotosPedidosCache[p.id].fotoAntes; p.fotoDespues = fotosPedidosCache[p.id].fotoDespues; }
     });
   }
+  fotosBuscarCambios();
   if (data.accessControl && !esOtroClub()) { accessControl = data.accessControl; saveAccessControl(); }
   if (typeof currentSection !== 'undefined' && currentSection === 'taller' && typeof renderShellHeader === 'function') renderShellHeader();
   if (typeof currentSection !== 'undefined' && currentSection === 'taller' && typeof actualizarMarcaAguaTaller === 'function') actualizarMarcaAguaTaller(true);
@@ -24400,12 +24482,7 @@ function arranqueLegado() {
       const pagosScreen = document.getElementById('pagosScreen');
       if (pagosScreen && pagosScreen.style.display !== 'none') PagosApp.render();
     });
-    cargarFotosTallerDeNube().then(() => {
-      const tallerScreen = document.getElementById('tallerScreen');
-      if (tallerScreen && tallerScreen.style.display !== 'none') { TallerApp.render(); renderShellHeader(); }
-      if (esVistaPublicaTaller()) renderVistaPublicaTaller();
-      if (esVistaTiendaOnline()) renderTiendaOnline();
-    });
+    cargarFotosTallerDeNube().then(() => pintarFotosTaller(true));
     if (esVistaPublica()) {
       let timerVistaPublica = null;
       refDatos.onSnapshot(snap => {

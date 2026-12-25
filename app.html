@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap">
 <meta charset="UTF-8">
 <!-- build-id = versión de la app que se ve en la cabecera. Cámbialo en CADA publicación: vAAAAMMDD-nombre -->
-<meta name="build-id" content="v20261222-fotos">
+<meta name="build-id" content="v20261225-pedidos-online">
 <script>
 // Club activo: ?club=c2 abre el segundo club con SUS datos (en este dispositivo y en la nube van aparte de Olimpia).
 (function(){try{var c=new URLSearchParams(location.search).get('club')||'';if(!/^[a-z0-9]{1,12}$/.test(c))c='';window.CLUB_CTX=c;if(!c)return;
@@ -186,6 +186,19 @@ body.im-taller .im-raqueta .im-num{color:#5F7086;}
 .tpv-modal-ticket.num-espera .tpv-tk-acc .btn-primary,.tpv-modal-ticket.num-espera .tpv-tk-acc .btn-danger,.tpv-modal-ticket.num-espera .tpv-wa-caja{opacity:.4;pointer-events:none;}
 
 #avisoFotos{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:900;background:#0B2545;color:#fff;border-radius:999px;padding:9px 16px;font-size:14px;font-weight:700;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25);width:max-content;max-width:92vw;border-radius:18px;}
+#avisoPedidoWeb{position:fixed;left:50%;transform:translateX(-50%);top:calc(74px + env(safe-area-inset-top));z-index:950;background:#0B2545;color:#fff;border-radius:16px;padding:12px 12px 12px 16px;font-size:15px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.35);width:max-content;max-width:94vw;}
+#avisoPedidoWeb button{font:inherit;font-weight:800;border:0;border-radius:12px;background:#fff;color:#0B2545;padding:8px 14px;min-height:44px;min-width:44px;cursor:pointer;}
+@media print{#avisoPedidoWeb{display:none;}}
+.tdo-form{display:flex;flex-direction:column;gap:12px;margin-top:16px;}
+.tdo-form label.tdo-campo{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:15px;color:var(--ap-tinta,#0B2D5B);}
+.tdo-form input[type=text],.tdo-form input[type=tel]{font:inherit;font-weight:400;font-size:17px;min-height:48px;padding:10px 14px;border-radius:12px;border:1px solid #8693A8;background:#fff;color:#1D1D1F;width:100%;box-sizing:border-box;}
+.tdo-form input:focus{outline:3px solid #2997FF;outline-offset:1px;}
+#tiendaOnlineScreen .tdo-form label{text-transform:none;letter-spacing:0;}
+#tiendaOnlineScreen .tdo-acepto{font-weight:400;}
+.tdo-acepto{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--ap-tinta,#33415A);cursor:pointer;}
+.tdo-acepto input{width:22px;height:22px;flex:none;margin:0;}
+.tdo-error{background:#FDE8E8;color:#8A1020;border-radius:12px;padding:10px 14px;font-size:15px;font-weight:600;}
+.tdo-hecho p{font-size:16px;line-height:1.5;margin:0 0 8px;color:var(--ap-tinta,#33415A);}
 #avisoFotos button{font:inherit;border:0;border-radius:999px;background:#fff;color:#0B2545;padding:8px 12px;min-height:36px;cursor:pointer;}
 </style>
 <style>
@@ -9778,8 +9791,8 @@ function renderTabsNav() {
   const cola = pedidosEnCola().length;
   TABS_TALLER.forEach(([id, icon, label, corto, movil]) => {
     nav.appendChild(el('button', { class: activeTab === id ? 'active' : '', 'data-movil': movil ? '1' : null, 'aria-current': activeTab === id ? 'page' : null, onclick: () => irA(id) },
-      el('span', { class: 'tab-icon' }, icon), el('span', { class: 'tab-label' }, label + (id === 'cola' && cola ? ' (' + cola + ')' : '')), el('span', { class: 'tab-corto' }, corto),
-      id === 'cola' && cola ? el('span', { class: 'tab-badge' }, String(cola)) : null));
+      el('span', { class: 'tab-icon' }, icon), el('span', { class: 'tab-label' }, label + (id === 'cola' && cola ? ' (' + cola + ')' : id === 'tienda' && pedidosWeb.length ? ' (' + pedidosWeb.length + ')' : '')), el('span', { class: 'tab-corto' }, corto),
+      id === 'cola' && cola ? el('span', { class: 'tab-badge' }, String(cola)) : id === 'tienda' && pedidosWeb.length ? el('span', { class: 'tab-badge' }, String(pedidosWeb.length)) : null));
   });
   const enMas = TABS_TALLER.some(t => !t[4] && t[0] === activeTab);
   nav.appendChild(el('button', { class: 'tab-mas' + (enMas ? ' active' : ''), 'data-movil': '1', onclick: () => abrirMasSheet() },
@@ -9997,6 +10010,7 @@ function tpvCobrar() {
   if (!Array.isArray(state.ventasTienda)) state.ventasTienda = [];
   state.ventasTienda.push(venta);
   tpvTicket = []; tpvClienteId = null; tpvPago = 'efectivo';
+  if (pedidoWebEnTicket) borrarPedidoWeb(pedidoWebEnTicket);
   render();
   tpvAbrirTicket(venta, true);
   return venta;
@@ -10403,7 +10417,7 @@ function tpvPanelTicket(enVentana) {
   const lineas = tpvLineas();
   const total = tpvTotal();
   const p = el('div', { class: 'tpv-ticket' + (enVentana ? ' en-ventana' : '') });
-  p.appendChild(el('div', { class: 'tpv-tk-cab' }, el('h3', {}, '🧾 Ticket'), lineas.length ? el('button', { class: 'tpv-vaciar', type: 'button', onclick: () => { if (confirm('¿Vaciar el ticket?')) { tpvTicket = []; tpvRepintar(enVentana); } } }, 'Vaciar') : null));
+  p.appendChild(el('div', { class: 'tpv-tk-cab' }, el('h3', {}, '🧾 Ticket'), lineas.length ? el('button', { class: 'tpv-vaciar', type: 'button', onclick: () => { if (confirm('¿Vaciar el ticket?')) { tpvTicket = []; if (pedidoWebEnTicket) { pedidoWebEnTicket = null; tpvClienteId = null; refrescarPedidosWeb(); } tpvRepintar(enVentana); } } }, 'Vaciar') : null));
   if (!lineas.length) { p.appendChild(el('div', { class: 'tpv-vacio' }, 'Pincha los artículos para añadirlos al ticket.')); return p; }
   const lista = el('div', { class: 'tpv-lineas' });
   lineas.forEach(l => {
@@ -10541,6 +10555,8 @@ function viewTiendaFisica() {
   const cont = el('div', { class: 'tpv' });
   const izq = el('div', { class: 'tpv-izq' });
   cont.appendChild(izq);
+  escucharPedidosWeb();
+  { const h = el('div', { id: 'huecoPedidosWeb' }), pw = panelPedidosWeb(); if (pw) h.appendChild(pw); izq.appendChild(h); }
   const panel = el('div', { class: 'panel tpv-panel' });
   izq.appendChild(panel);
   panel.appendChild(el('div', { class: 'tpv-cab' }, el('div', {}, el('h2', {}, 'Tienda'), el('div', { class: 'sub' }, 'Un toque añade uno · doble toque rápido quita uno.')),
@@ -10754,6 +10770,99 @@ function escucharSolicitudesRaqueta() {
       solicitudesRaqCancelar = null;
     });
   } catch (e) { solicitudesRaqCancelar = null; }
+}
+// ===== Pedidos de la tienda online: llegan a «pedidos_tienda» y salen en la Tienda (caja) hasta que se cobran o se descartan =====
+let pedidosWeb = [], pedidosWebError = '', pedidosWebCancelar = null, pedidosWebReintento = 0, pedidoWebEnTicket = null;
+const pedidosWebVistos = new Set();
+function escucharPedidosWeb() {
+  if (pedidosWebCancelar || Date.now() < pedidosWebReintento || typeof firebaseDb === 'undefined' || !firebaseDb) return;
+  if (typeof esVistaPublica === 'function' && esVistaPublica()) return;
+  if (typeof esOtroClub === 'function' && esOtroClub()) return;
+  if (typeof rolActual === 'function' && !['admin', 'usuario'].includes(rolActual())) return;
+  if (typeof tienePermiso === 'function' && !tienePermiso('taller')) return;
+  try {
+    pedidosWebCancelar = firebaseDb.collection('pedidos_tienda').onSnapshot(snap => {
+      pedidosWebError = '';
+      pedidosWeb = snap.docs.map(d => Object.assign({ _id: d.id }, d.data())).sort((a, b) => (Number(a.creadoEn) || 0) - (Number(b.creadoEn) || 0));
+      const nuevos = pedidosWeb.filter(p => !pedidosWebVistos.has(p._id));
+      nuevos.forEach(p => pedidosWebVistos.add(p._id));
+      if (nuevos.length) avisarPedidosWeb(nuevos);
+      if (!pedidosWeb.length) { const b = document.getElementById('avisoPedidoWeb'); if (b) b.remove(); }
+      setTimeout(refrescarPedidosWeb, 0);
+    }, err => {
+      pedidosWebError = (err && /permission/.test(String(err.code || err.message))) ? 'Los pedidos online todavía no pueden entrar en la app: falta publicar la regla «pedidos_tienda» en Firebase. Mientras tanto el cliente te lo manda por WhatsApp.' : 'No se han podido leer los pedidos online. Se vuelve a intentar solo.';
+      pedidosWebCancelar = null; pedidosWebReintento = Date.now() + 60000;
+      setTimeout(refrescarPedidosWeb, 0);
+    });
+  } catch (e) { pedidosWebCancelar = null; pedidosWebReintento = Date.now() + 60000; }
+}
+if (typeof window !== 'undefined') setInterval(escucharPedidosWeb, 5000);
+function refrescarPedidosWeb() {
+  const vis = document.getElementById('tallerScreen');
+  if (!vis || vis.style.display === 'none') return;
+  renderTabsNav();
+  const hueco = document.getElementById('huecoPedidosWeb');
+  if (hueco) { hueco.innerHTML = ''; const p = panelPedidosWeb(); if (p) hueco.appendChild(p); }
+}
+function avisarPedidosWeb(nuevos) {
+  const uno = nuevos.length === 1 ? nuevos[0] : null;
+  const texto = uno ? 'Pedido online de ' + (uno.nombre || 'un cliente') + ' · ' + euros(lineasPedidoWeb(uno).reduce((s, l) => s + l.precio * l.cantidad, 0)) : 'Tienes ' + nuevos.length + ' pedidos online';
+  let b = document.getElementById('avisoPedidoWeb'); if (b) b.remove();
+  b = el('div', { id: 'avisoPedidoWeb', role: 'status' }, el('span', {}, '🛍️ ' + texto),
+    el('button', { type: 'button', onclick: () => { b.remove(); const m = document.getElementById('tallerModalRoot'); if (m) m.innerHTML = ''; if (typeof showSection === 'function') showSection('taller'); irA('tienda'); } }, 'Ver'),
+    el('button', { type: 'button', 'aria-label': 'Cerrar aviso', onclick: () => b.remove() }, '×'));
+  document.body.appendChild(b);
+  reproducirPitido();
+  if (permisoNotificacionesConcedido()) { try { new Notification('🛍️ Tienda online', { body: texto }); } catch (e) {} }
+}
+function lineasPedidoWeb(ped) {
+  return (Array.isArray(ped.lineas) ? ped.lineas : []).slice(0, 40).map(l => {
+    const a = l && state.articulos.find(x => x.id === l.id), cantidad = Math.max(1, Math.min(999, Math.floor(Number(l && l.cantidad) || 1)));
+    return { a, cantidad, nombre: a ? a.nombre : String((l && l.nombre) || 'Artículo').slice(0, 120), precio: a ? (Number(a.precio) || 0) : (Number(l && l.precio) || 0), stock: a ? (Number(a.stock) || 0) : 0 };
+  });
+}
+function borrarPedidoWeb(id) {
+  pedidosWeb = pedidosWeb.filter(x => x._id !== id);
+  if (pedidoWebEnTicket === id) pedidoWebEnTicket = null;
+  return firebaseDb.collection('pedidos_tienda').doc(id).delete().catch(e => alert('No se pudo quitar el pedido online de la lista: ' + (e && e.message ? e.message : e)));
+}
+function pedidoWebACaja(ped) {
+  if (tpvTicket.length && !confirm('El ticket de la caja ya tiene artículos. ¿Vaciarlo y poner este pedido?')) return;
+  const nombre = String(ped.nombre || '').trim(), t9 = ultimos9(ped.telefono), faltan = [];
+  let cli = t9.length === 9 ? state.clientes.find(c => ultimos9(c.telefono) === t9) : null;
+  if (!cli) cli = state.clientes.find(c => imNormal(c.nombre).trim() === imNormal(nombre).trim() && !c.telefono);
+  if (!cli) cli = addCliente({ nombre, telefono: ped.telefono || '' });
+  else if (!cli.telefono && ped.telefono) cli.telefono = ped.telefono;
+  tpvTicket = [];
+  lineasPedidoWeb(ped).forEach(l => {
+    let puestos = 0;
+    while (l.a && puestos < l.cantidad && tpvAnadir(l.a, true)) puestos++;
+    if (puestos < l.cantidad) faltan.push('• ' + l.nombre + ': pide ' + l.cantidad + ', ' + (l.a ? 'quedan ' + l.stock : 'ya no está en la app'));
+  });
+  tpvClienteId = cli.id; pedidoWebEnTicket = tpvTicket.length ? ped._id : null;
+  render();
+  if (faltan.length) alert('No hay suficiente stock para todo el pedido:\n' + faltan.join('\n'));
+  const tk = document.querySelector('.tpv-barra'); if (tk && tpvTicket.length && getComputedStyle(tk).display !== 'none') tk.click();
+}
+function panelPedidosWeb() {
+  if (!pedidosWeb.length && !pedidosWebError) return null;
+  const caja = el('div', { class: 'im-solic im-pedweb' }, el('div', { class: 'im-solic-tit' }, '🛍️ Pedidos de la tienda online', pedidosWeb.length ? el('span', { class: 'im-solic-n' }, String(pedidosWeb.length)) : null));
+  if (pedidosWebError) caja.appendChild(el('div', { class: 'msg msg-warn' }, pedidosWebError));
+  pedidosWeb.forEach(ped => {
+    const lineas = lineasPedidoWeb(ped), total = lineas.reduce((s, l) => s + l.precio * l.cantidad, 0);
+    const d = new Date(Number(ped.creadoEn) || Date.now()), num = telefonoParaWhatsappTienda(ped.telefono);
+    caja.appendChild(el('div', { class: 'im-solic-card' },
+      el('div', { class: 'im-solic-cab' }, el('b', {}, String(ped.nombre || 'Sin nombre')), el('span', {}, String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + fmtHora(d.getTime()) + ' · ' + String(ped.telefono || ''))),
+      lineas.map(l => el('div', { style: 'display:flex;justify-content:space-between;gap:10px;margin-top:5px;font-size:14.5px;' },
+        el('span', {}, el('b', {}, l.cantidad + ' × '), l.nombre, l.stock < l.cantidad ? el('b', { style: 'color:#B30F20;' }, l.a ? ' · solo quedan ' + l.stock : ' · ya no está') : null), el('span', {}, euros(l.precio * l.cantidad)))),
+      el('div', { style: 'display:flex;justify-content:space-between;font-weight:800;margin-top:6px;border-top:1px solid #F0E2B6;padding-top:6px;' }, el('span', {}, 'Total'), el('span', {}, euros(total))),
+      ped.comentarios ? el('div', { class: 'sub' }, '💬 ' + String(ped.comentarios)) : null,
+      el('div', { class: 'toolbar', style: 'margin:8px 0 0;' },
+        el('button', { class: 'btn btn-gold btn-sm pw-caja', onclick: () => pedidoWebACaja(ped) }, pedidoWebEnTicket === ped._id ? '✓ En la caja · volver a pasar' : '🧾 Pasar a la caja'),
+        num ? el('button', { class: 'btn btn-ghost btn-sm pw-wa', onclick: () => window.open('https://wa.me/' + num + '?text=' + encodeURIComponent('Hola, ' + (ped.nombre || '') + '. Hemos recibido tu pedido en ' + (state.config.nombreTaller || 'IDERMAY CANTABRIA') + ':\n' + lineas.map(l => '- ' + l.cantidad + ' x ' + l.nombre).join('\n') + '\nTotal: ' + euros(total)), '_blank', 'noopener') }, '💬 Contestar') : null,
+        el('button', { class: 'btn btn-ghost btn-sm pw-descartar', onclick: () => { if (confirm('¿Descartar el pedido online de ' + (ped.nombre || 'este cliente') + '? Se borra con sus datos.')) { borrarPedidoWeb(ped._id); render(); } } }, 'Descartar'))));
+  });
+  return caja;
 }
 function ultimos9(t) { return String(t || '').replace(/\D/g, '').slice(-9); }
 function aceptarSolicitudRaqueta(sol) {
@@ -16192,7 +16301,37 @@ function tdoCascada() {
   clearTimeout(tdoCascada._t);
   tdoCascada._t = setTimeout(() => root.classList.remove('tdo-entrada'), 2600);
 }
+const tdoPed = { nombre: '', telefono: '', comentarios: '', acepto: false, enviando: false, error: '', porWhatsapp: false, hecho: null };
+function tdoEnviarPedido(items, total) {
+  const limpiar = v => String(v || '').replace(/\s+/g, ' ').trim(), f = tdoPed;
+  const pinta = () => { const y = window.scrollY; renderTiendaOnline(); window.scrollTo(0, y); };
+  const fallo = (t, wa) => { f.enviando = false; f.error = t; f.porWhatsapp = !!wa; pinta(); const m = document.querySelector('.tdo-error'); if (m) m.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  if (f.enviando) return;
+  const nombre = limpiar(f.nombre).slice(0, 80), telefono = limpiar(f.telefono).slice(0, 20);
+  if (nombre.length < 2) return fallo('Escribe tu nombre.');
+  if (telefono.replace(/\D/g, '').length < 9) return fallo('Escribe un teléfono válido (9 cifras).');
+  if (!f.acepto) return fallo('Marca la casilla de aceptación para poder enviarlo.');
+  const NO = 'No hemos podido registrar el pedido desde la web. Envíalo por WhatsApp y lo preparamos igual.';
+  if (typeof firebaseDb === 'undefined' || !firebaseDb) return fallo(NO, true);
+  const datos = { nombre, telefono, comentarios: limpiar(f.comentarios).slice(0, 300), consentimiento: true, creadoEn: Date.now(), total: Math.round(total * 100) / 100,
+    lineas: items.slice(0, 40).map(it => ({ id: String(it.articulo.id).slice(0, 60), nombre: String(it.articulo.nombre || '').slice(0, 120), cantidad: it.cantidad, precio: Number(it.articulo.precio) || 0 })) };
+  f.enviando = true; f.error = ''; f.porWhatsapp = false; pinta();
+  let acabado = false;
+  const reloj = setTimeout(() => { if (!acabado && f.enviando) fallo('La conexión va muy lenta y no sabemos si ha llegado. Confírmalo por WhatsApp.', true); }, 15000);
+  firebaseDb.collection('pedidos_tienda').add(datos).then(() => {
+    acabado = true; clearTimeout(reloj);
+    Object.assign(f, { enviando: false, error: '', porWhatsapp: false, comentarios: '', acepto: false, hecho: datos }); carritoTienda = {};
+    if (typeof medirEvento === 'function') medirEvento('Pedido enviado');
+    renderTiendaOnline(); const h = document.getElementById('tdoHecho'); if (h) h.scrollIntoView({ block: 'center' });
+  }).catch(() => { acabado = true; clearTimeout(reloj); fallo(NO, true); });
+}
 function renderTiendaOnline() {
+  // Si llega algo de la nube mientras el cliente escribe sus datos, no se le quita el cursor
+  const act = document.activeElement, idAct = act && /^tdoF/.test(act.id || '') ? act.id : '', pos = idAct && act.type !== 'checkbox' ? act.selectionStart : null;
+  pintarTiendaOnline();
+  if (idAct) { const e = document.getElementById(idAct); if (e) { e.focus({ preventScroll: true }); if (pos !== null) try { e.setSelectionRange(pos, pos); } catch (x) {} } }
+}
+function pintarTiendaOnline() {
   const headerActions = document.getElementById('headerActions');
   if (headerActions) headerActions.style.display = 'none';
   ['loginScreen', 'onboardingScreen', 'homeScreen', 'clubGestionScreen', 'torneoScreen', 'planScreen', 'tallerScreen', 'publicoScreen', 'tallerPublicoScreen'].forEach(id => {
@@ -16348,6 +16487,16 @@ function renderTiendaOnline() {
     });
   }
 
+  if (tdoPed.hecho) {
+    const h = tdoPed.hecho;
+    cuerpo.appendChild(el('section', { class: 'tdo-pedido tdo-hecho', id: 'tdoHecho', role: 'status' }, el('h2', {}, '✅ Pedido enviado'),
+      el('p', {}, 'Gracias, ' + h.nombre.split(' ')[0] + '. Ya tenemos tu pedido y te avisaremos en el ' + h.telefono + '.'),
+      h.lineas.map(l => el('div', { class: 'tdo-linea' }, el('span', {}, el('b', {}, l.cantidad + ' ×'), ' ' + l.nombre), el('span', {}, euros(l.precio * l.cantidad)))),
+      el('div', { class: 'tdo-linea tdo-total' }, el('span', {}, 'Total'), el('span', {}, euros(h.total))),
+      cfg.enlacePago ? el('a', { class: 'tdo-btn tdo-btn-claro2', href: cfg.enlacePago, target: '_blank', rel: 'noopener' }, '💳 Pagar online') : null,
+      tel ? el('a', { class: 'tdo-btn tdo-btn-claro2', id: 'tdoHechoWa', href: enlaceWa('Hola, soy ' + h.nombre + '. Acabo de hacer un pedido en la tienda online:\n' + h.lineas.map(l => '- ' + l.cantidad + ' x ' + l.nombre).join('\n') + '\nTotal: ' + euros(h.total)), target: '_blank', rel: 'noopener' }, 'Avisar también por WhatsApp') : null,
+      el('button', { class: 'tdo-vaciar', onclick: () => { tdoPed.hecho = null; renderTiendaOnline(); } }, 'Cerrar')));
+  }
   // Pedido
   const items = Object.keys(carritoTienda).map(id => ({ articulo: articulos.find(a => a.id === id), cantidad: carritoTienda[id] })).filter(x => x.articulo);
   const total = items.reduce((s, it) => s + (it.articulo.precio || 0) * it.cantidad, 0);
@@ -16356,12 +16505,18 @@ function renderTiendaOnline() {
     const carritoPanel = el('section', { class: 'tdo-pedido', id: 'tdoPedido' }, el('h2', {}, '🛍️ Tu pedido'));
     items.forEach(it => carritoPanel.appendChild(el('div', { class: 'tdo-linea' }, el('span', {}, el('b', {}, it.cantidad + ' ×'), ' ' + it.articulo.nombre), el('span', {}, euros((it.articulo.precio || 0) * it.cantidad)))));
     carritoPanel.appendChild(el('div', { class: 'tdo-linea tdo-total' }, el('span', {}, 'Total'), el('span', {}, euros(total))));
-    if (tel) {
-      const mensaje = 'Hola, quiero hacer este pedido:\n' + items.map(it => '- ' + it.cantidad + ' x ' + it.articulo.nombre + ' (' + euros((it.articulo.precio || 0) * it.cantidad) + ')').join('\n') + '\nTotal: ' + euros(total);
-      carritoPanel.appendChild(el('a', { class: 'tdo-btn tdo-btn-verde', href: enlaceWa(mensaje), target: '_blank', rel: 'noopener' }, svgTiendaIcono('chat'), 'Enviar pedido por WhatsApp'));
-    } else {
-      carritoPanel.appendChild(el('div', { class: 'msg msg-info', style: 'margin-top:10px;' }, 'La tienda todavía no ha configurado un teléfono para recibir pedidos.'));
-    }
+    const f = tdoPed, limpio = v => String(v || '').replace(/\s+/g, ' ').trim();
+    const mensajeWa = () => 'Hola, quiero hacer este pedido:\n' + items.map(it => '- ' + it.cantidad + ' x ' + it.articulo.nombre + ' (' + euros((it.articulo.precio || 0) * it.cantidad) + ')').join('\n') + '\nTotal: ' + euros(total) + (limpio(f.nombre) ? '\nNombre: ' + limpio(f.nombre) : '') + (limpio(f.telefono) ? '\nTeléfono: ' + limpio(f.telefono) : '') + (limpio(f.comentarios) ? '\nComentario: ' + limpio(f.comentarios) : '');
+    const campo = (txt, id, clave, attrs) => { const i = el('input', Object.assign({ type: 'text', id, value: f[clave] || '' }, attrs)); i.addEventListener('input', () => { f[clave] = i.value; }); return el('label', { class: 'tdo-campo' }, txt, i); };
+    const chk = el('input', { type: 'checkbox', id: 'tdoFacepto', checked: f.acepto ? 'checked' : null }); chk.addEventListener('change', () => { f.acepto = chk.checked; });
+    carritoPanel.appendChild(el('div', { class: 'tdo-form' },
+      campo('Nombre y apellidos', 'tdoFnombre', 'nombre', { autocomplete: 'name', maxlength: '80' }),
+      campo('Teléfono', 'tdoFtel', 'telefono', { type: 'tel', autocomplete: 'tel', maxlength: '20' }),
+      campo('Comentario (opcional)', 'tdoFcom', 'comentarios', { maxlength: '300', placeholder: 'P. ej. talla, color o cuándo lo recoges' }),
+      el('label', { class: 'tdo-acepto' }, chk, el('span', {}, 'Acepto que ' + nombreTienda + ' guarde mi nombre y teléfono para preparar mi pedido y avisarme.')),
+      f.error ? el('div', { class: 'tdo-error', role: 'alert' }, f.error) : null,
+      f.porWhatsapp && tel ? el('a', { class: 'tdo-btn tdo-btn-verde', id: 'tdoFwa', style: 'margin-top:0;', href: enlaceWa(mensajeWa()), target: '_blank', rel: 'noopener' }, svgTiendaIcono('chat'), 'Enviar pedido por WhatsApp')
+        : el('button', { type: 'button', class: 'tdo-btn tdo-btn-verde', id: 'tdoFenviar', style: 'margin-top:0;', disabled: f.enviando ? 'disabled' : null, onclick: () => tdoEnviarPedido(items, total) }, f.enviando ? 'Enviando…' : 'Enviar pedido')));
     if (cfg.enlacePago) carritoPanel.appendChild(el('a', { class: 'tdo-btn tdo-btn-claro2', href: cfg.enlacePago, target: '_blank', rel: 'noopener' }, '💳 Pagar online'));
     carritoPanel.appendChild(el('button', { class: 'tdo-vaciar', onclick: () => { carritoTienda = {}; renderTiendaOnline(); } }, 'Vaciar pedido'));
     cuerpo.appendChild(carritoPanel);
@@ -17401,6 +17556,7 @@ const AYUDA_INDICE = [
   { pregunta: 'Ver el historial de raquetas ya entregadas', ruta: 'Menú → bloque del Taller de Raquetas → Historial', palabras: 'historial raqueta entregada terminada taller' },
   { pregunta: 'Ver la contabilidad del taller y lo pendiente de cobro', ruta: 'Menú → bloque del Taller de Raquetas → Contabilidad', palabras: 'contabilidad taller ingreso gasto pendiente cobro pdf' },
   { pregunta: 'Cobrar en la tienda física (caja) y sacar un ticket', ruta: 'Taller → 🏪 Tienda (caja)', ir: 'taller:tienda', palabras: 'caja tienda fisica vender venta ticket cobrar efectivo tarjeta bizum' },
+  { pregunta: 'Ver los pedidos de la tienda online', ruta: 'Taller → 🏪 Tienda (caja) → Pedidos de la tienda online', ir: 'taller:tienda', palabras: 'pedido pedidos online web tienda cliente compra' },
   { pregunta: 'Ver las ventas del día o anular un ticket', ruta: 'Taller → 🏪 Tienda (caja) → Ventas de hoy', ir: 'taller:tienda', palabras: 'ventas dia hoy anular ticket devolver caja' },
   { pregunta: 'Elegir qué artículos salen en la caja de la tienda física', ruta: 'Taller → Cordajes y artículos → Tienda física', ir: 'almacen:fisica', palabras: 'tienda fisica caja articulos elegir mostrar' },
   { pregunta: 'Elegir qué artículos salen en la tienda online', ruta: 'Taller → Cordajes y artículos → Venta online', ir: 'almacen:online', palabras: 'venta online tienda web articulos publicar mostrar clientes' },

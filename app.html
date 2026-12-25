@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&display=swap">
 <meta charset="UTF-8">
 <!-- build-id = versión de la app que se ve en la cabecera. Cámbialo en CADA publicación: vAAAAMMDD-nombre -->
-<meta name="build-id" content="v20261225-pedidos-online">
+<meta name="build-id" content="v20261225-anular-pedidos">
 <script>
 // Club activo: ?club=c2 abre el segundo club con SUS datos (en este dispositivo y en la nube van aparte de Olimpia).
 (function(){try{var c=new URLSearchParams(location.search).get('club')||'';if(!/^[a-z0-9]{1,12}$/.test(c))c='';window.CLUB_CTX=c;if(!c)return;
@@ -10844,6 +10844,26 @@ function pedidoWebACaja(ped) {
   if (faltan.length) alert('No hay suficiente stock para todo el pedido:\n' + faltan.join('\n'));
   const tk = document.querySelector('.tpv-barra'); if (tk && tpvTicket.length && getComputedStyle(tk).display !== 'none') tk.click();
 }
+// Anular un pedido online: se quita de la lista y, si ya estaba en la caja, también del ticket. El stock no se toca porque solo baja al cobrar.
+function abrirAnularPedidoWeb(ped) {
+  const root = document.getElementById('tallerModalRoot'); if (!root) return;
+  const num = telefonoParaWhatsappTienda(ped.telefono), cerrar = () => { root.innerHTML = ''; };
+  const motivo = el('input', { type: 'text', maxlength: '200', placeholder: 'P. ej. se ha agotado', class: 'pw-motivo' });
+  const anular = (avisar) => {
+    if (avisar) window.open('https://wa.me/' + num + '?text=' + encodeURIComponent('Hola, ' + (ped.nombre || '') + '. Tu pedido en ' + (state.config.nombreTaller || 'IDERMAY CANTABRIA') + ' ha quedado anulado:\n' + lineasPedidoWeb(ped).map(l => '- ' + l.cantidad + ' x ' + l.nombre).join('\n') + (motivo.value.trim() ? '\nMotivo: ' + motivo.value.trim() : '') + '\nSi quieres otra cosa, escríbenos por aquí.'), '_blank', 'noopener');
+    if (pedidoWebEnTicket === ped._id) { tpvTicket = []; tpvClienteId = null; }
+    borrarPedidoWeb(ped._id); cerrar(); render();
+  };
+  root.innerHTML = '';
+  root.appendChild(el('div', { class: 'modal-bg', onclick: (e) => { if (e.target.classList.contains('modal-bg')) cerrar(); } },
+    el('div', { class: 'modal pw-modal-anular' }, el('h3', {}, 'Anular el pedido de ' + (ped.nombre || 'este cliente')),
+      el('div', { class: 'sub', style: 'margin-bottom:12px;' }, 'Se borra de la lista y no se puede recuperar.' + (pedidoWebEnTicket === ped._id ? ' También se vacía el ticket de la caja.' : '')),
+      num ? field('Motivo para el cliente (opcional)', motivo) : null,
+      el('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:14px;' },
+        num ? el('button', { class: 'btn btn-primary pw-anular-avisar', onclick: () => anular(true) }, '💬 Anular y avisar por WhatsApp') : null,
+        el('button', { class: 'btn btn-danger pw-anular-solo', onclick: () => anular(false) }, 'Anular sin avisar'),
+        el('button', { class: 'btn btn-ghost', onclick: cerrar }, 'No anular')))));
+}
 function panelPedidosWeb() {
   if (!pedidosWeb.length && !pedidosWebError) return null;
   const caja = el('div', { class: 'im-solic im-pedweb' }, el('div', { class: 'im-solic-tit' }, '🛍️ Pedidos de la tienda online', pedidosWeb.length ? el('span', { class: 'im-solic-n' }, String(pedidosWeb.length)) : null));
@@ -10860,7 +10880,7 @@ function panelPedidosWeb() {
       el('div', { class: 'toolbar', style: 'margin:8px 0 0;' },
         el('button', { class: 'btn btn-gold btn-sm pw-caja', onclick: () => pedidoWebACaja(ped) }, pedidoWebEnTicket === ped._id ? '✓ En la caja · volver a pasar' : '🧾 Pasar a la caja'),
         num ? el('button', { class: 'btn btn-ghost btn-sm pw-wa', onclick: () => window.open('https://wa.me/' + num + '?text=' + encodeURIComponent('Hola, ' + (ped.nombre || '') + '. Hemos recibido tu pedido en ' + (state.config.nombreTaller || 'IDERMAY CANTABRIA') + ':\n' + lineas.map(l => '- ' + l.cantidad + ' x ' + l.nombre).join('\n') + '\nTotal: ' + euros(total)), '_blank', 'noopener') }, '💬 Contestar') : null,
-        el('button', { class: 'btn btn-ghost btn-sm pw-descartar', onclick: () => { if (confirm('¿Descartar el pedido online de ' + (ped.nombre || 'este cliente') + '? Se borra con sus datos.')) { borrarPedidoWeb(ped._id); render(); } } }, 'Descartar'))));
+        el('button', { class: 'btn btn-danger btn-sm pw-anular', onclick: () => abrirAnularPedidoWeb(ped) }, '✖ Anular pedido'))));
   });
   return caja;
 }
@@ -17557,6 +17577,7 @@ const AYUDA_INDICE = [
   { pregunta: 'Ver la contabilidad del taller y lo pendiente de cobro', ruta: 'Menú → bloque del Taller de Raquetas → Contabilidad', palabras: 'contabilidad taller ingreso gasto pendiente cobro pdf' },
   { pregunta: 'Cobrar en la tienda física (caja) y sacar un ticket', ruta: 'Taller → 🏪 Tienda (caja)', ir: 'taller:tienda', palabras: 'caja tienda fisica vender venta ticket cobrar efectivo tarjeta bizum' },
   { pregunta: 'Ver los pedidos de la tienda online', ruta: 'Taller → 🏪 Tienda (caja) → Pedidos de la tienda online', ir: 'taller:tienda', palabras: 'pedido pedidos online web tienda cliente compra' },
+  { pregunta: 'Anular un pedido de la tienda online', ruta: 'Taller → 🏪 Tienda (caja) → Pedidos de la tienda online → ✖ Anular pedido', ir: 'taller:tienda', palabras: 'anular cancelar borrar pedido online web cliente' },
   { pregunta: 'Ver las ventas del día o anular un ticket', ruta: 'Taller → 🏪 Tienda (caja) → Ventas de hoy', ir: 'taller:tienda', palabras: 'ventas dia hoy anular ticket devolver caja' },
   { pregunta: 'Elegir qué artículos salen en la caja de la tienda física', ruta: 'Taller → Cordajes y artículos → Tienda física', ir: 'almacen:fisica', palabras: 'tienda fisica caja articulos elegir mostrar' },
   { pregunta: 'Elegir qué artículos salen en la tienda online', ruta: 'Taller → Cordajes y artículos → Venta online', ir: 'almacen:online', palabras: 'venta online tienda web articulos publicar mostrar clientes' },
